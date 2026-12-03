@@ -104,27 +104,9 @@
               <video class="curation-video-player" [src]="videoUrl()" controls playsinline preload="metadata" [attr.aria-label]="'Reproduzir ' + item.original_name"></video>
             }
             @if (imageUrl() && item.media_type === 'image') {
-              <div class="image-stage" [class.drawing]="drawing()" [class.rotation-preview]="rotationChanged()"
-                (pointerdown)="pointerDown($event)" (pointermove)="pointerMove($event)"
-                (pointerup)="pointerUp($event)" (pointercancel)="pointerUp($event)">
-                <img [src]="imageUrl()" [alt]="item.original_name" draggable="false" [style.transform]="'rotate(' + ((rotationDegrees() - savedRotationDegrees() + 360) % 360) + 'deg) scale(' + rotationPreviewScale() + ')'" (load)="onReviewImageLoad($event)" (click)="!drawing() && expandedImage.set(true)" [style.cursor]="drawing() ? null : 'zoom-in'" />
-                @if (!rotationChanged()) {
-                @for (face of faces(); track face.id) {
-                  <button type="button" class="face-box"
-                    [class.selected]="selectedFaceId() === face.id"
-                    [style.left.%]="face.x * 100" [style.top.%]="face.y * 100"
-                    [style.width.%]="face.width * 100" [style.height.%]="face.height * 100"
-                    [attr.aria-label]="'Selecionar rosto de ' + personName(face.person_id)"
-                    (pointerdown)="$event.stopPropagation()"
-                    (click)="selectFace(face); $event.stopPropagation()"><span class="face-box__name">{{ personName(face.person_id) }}</span></button>
-                }
-                }
-                @if (draft(); as box) {
-                  <div class="face-box face-box--draft"
-                    [style.left.%]="box.x * 100" [style.top.%]="box.y * 100"
-                    [style.width.%]="box.width * 100" [style.height.%]="box.height * 100"></div>
-                }
-              </div>
+              <ng-container
+                [ngTemplateOutlet]="sharedFaceEditor">
+              </ng-container>
             } @else {
               <p>Carregando imagem de revisão...</p>
             }
@@ -334,9 +316,12 @@
                   <img [src]="url" alt="Referência facial de {{ personName(reference.person_id) }}" />
                 }
                 <span>Referência de rosto confirmado</span>
-                @if (selectedMediaSupportsFaces() && canManage()) {
-                  <button type="button" [disabled]="busy()"
-                    (click)="removeReference(reference.id)">Remover</button>
+                @if (canManage()) {
+                  <button type="button"
+                    [disabled]="busy() || correctionLoading() || correctionOpen()"
+                    (click)="openReferenceCorrection(reference)">
+                    Corrigir referência
+                  </button>
                 }
               </div>
             } @empty { <p>Essa pessoa ainda não tem referências faciais.</p> }
@@ -480,6 +465,179 @@
       </section>
     }
   }
+
+  @if (correctionOpen()) {
+    <div class="correction-overlay">
+      <section class="correction-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Correcao de referencia facial">
+
+        <header class="correction-header">
+          @if (correctionReference(); as reference) {
+            <div class="correction-person">
+              Referência selecionada:
+              <strong>{{ personName(reference.person_id) }}</strong>
+            </div>
+          }
+
+          <div class="correction-file">
+            <span>{{ selectedMedia()?.original_name }}</span>
+            <button type="button"
+              class="correction-close"
+              aria-label="Cancelar e fechar"
+              title="Cancelar e fechar"
+              [disabled]="busy() || correctionLoading()"
+              (click)="cancelReferenceCorrection()">×</button>
+          </div>
+        </header>
+
+        <div class="correction-image">
+          @if (correctionLoading()) {
+            <p>Carregando fotografia e marcações...</p>
+          } @else if (imageUrl()) {
+            <ng-container
+              [ngTemplateOutlet]="sharedFaceEditor">
+            </ng-container>
+          }
+        </div>
+
+        <div class="correction-actions">
+          <button type="button"
+            [disabled]="busy() || correctionLoading() ||
+              !selectedFace() || drawing()"
+            (click)="removeCorrectionFace()">
+            Remover rosto
+          </button>
+
+          <button type="button"
+            [disabled]="busy() || correctionLoading()"
+            (click)="toggleCorrectionDrawing()">
+            {{ drawing() ? 'Cancelar desenho' : 'Desenhar rosto' }}
+          </button>
+
+          <button type="button"
+            [class.active]="correctionTaughtFaceIds().includes(selectedFaceId() || '')"
+            [disabled]="busy() || correctionLoading() ||
+              drawing() || !selectedFace()?.person_id ||
+              selectedFace()?.status !== 'confirmed' ||
+              chosenPersonId() !== selectedFace()?.person_id ||
+              correctionTaughtFaceIds().includes(selectedFaceId() || '')"
+            (click)="teach()">
+            Ensinar IA
+          </button>
+
+          <div class="correction-identification">
+            <label for="correction-person-select">
+              Identificar
+            </label>
+
+            <select
+              id="correction-person-select"
+              [ngModel]="chosenPersonId()"
+              (ngModelChange)="chosenPersonId.set($event)"
+              [disabled]="busy() || correctionLoading() ||
+                (drawing() ? !draft() : !selectedFace())">
+              <option value="">Selecione</option>
+              @for (person of people(); track person.id) {
+                <option [value]="person.id">
+                  {{ person.name }}
+                </option>
+              }
+            </select>
+
+            <button type="button"
+              [disabled]="busy() || correctionLoading() ||
+                !chosenPersonId() ||
+                (drawing()
+                  ? !draft()
+                  : !selectedFace() ||
+                    (selectedFace()?.person_id === chosenPersonId() &&
+                     selectedFace()?.status === 'confirmed'))"
+              (click)="saveDrawing()">
+              Salvar
+            </button>
+          </div>
+        </div>
+
+        <div class="correction-feedback" aria-live="polite">
+          @if (error(); as correctionError) {
+            <span class="correction-error" role="alert">
+              {{ correctionError }}
+            </span>
+          } @else if (message(); as correctionMessage) {
+            <span class="correction-message" role="status">
+              {{ correctionMessage }}
+            </span>
+          } @else {
+            <span>Selecione a operação desejada.</span>
+          }
+        </div>
+
+        <footer class="correction-footer">
+          <label class="correction-link-option">
+            <input type="checkbox"
+              [ngModel]="correctionRemoveMediaLink()"
+              (ngModelChange)="setCorrectionRemoveMediaLink($event)"
+              [disabled]="busy() || correctionLoading()" />
+            Remover vínculo com essa pessoa
+          </label>
+
+          <div class="correction-footer-actions">
+            <button type="button"
+              [disabled]="busy() || correctionLoading()"
+              (click)="cancelReferenceCorrection()">
+              Cancelar
+            </button>
+
+            <button type="button"
+              [disabled]="busy() || correctionLoading() ||
+                !correctionCanUndo()"
+              (click)="undoCorrection()">
+              Desfazer
+            </button>
+
+            <button type="button"
+              class="primary-button"
+              [disabled]="busy() || correctionLoading() ||
+                drawing() || draft() !== null ||
+                !correctionCanUndo() ||
+                (!!selectedFace() &&
+                 chosenPersonId() !== (selectedFace()?.person_id || ''))"
+              (click)="closeReferenceCorrection()">
+              Concluir
+            </button>
+          </div>
+        </footer>
+
+      </section>
+    </div>
+  }
+
+  <ng-template #sharedFaceEditor>
+              <div class="image-stage" [class.drawing]="drawing()" [class.rotation-preview]="rotationChanged()"
+                (pointerdown)="pointerDown($event)" (pointermove)="pointerMove($event)"
+                (pointerup)="pointerUp($event)" (pointercancel)="pointerUp($event)">
+                <img [src]="imageUrl()" [alt]="selectedMedia()?.original_name || 'Fotografia'" draggable="false" [style.transform]="'rotate(' + ((rotationDegrees() - savedRotationDegrees() + 360) % 360) + 'deg) scale(' + rotationPreviewScale() + ')'" (load)="onReviewImageLoad($event)" (click)="!drawing() && expandedImage.set(true)" [style.cursor]="drawing() ? null : 'zoom-in'" />
+                @if (!rotationChanged()) {
+                @for (face of faces(); track face.id) {
+                  <button type="button" class="face-box"
+                    [class.selected]="selectedFaceId() === face.id"
+                    [style.left.%]="face.x * 100" [style.top.%]="face.y * 100"
+                    [style.width.%]="face.width * 100" [style.height.%]="face.height * 100"
+                    [attr.aria-label]="'Selecionar rosto de ' + personName(face.person_id)"
+                    (pointerdown)="$event.stopPropagation()"
+                    (click)="selectFace(face); $event.stopPropagation()"><span class="face-box__name">{{ personName(face.person_id) }}</span></button>
+                }
+                }
+                @if (draft(); as box) {
+                  <div class="face-box face-box--draft"
+                    [style.left.%]="box.x * 100" [style.top.%]="box.y * 100"
+                    [style.width.%]="box.width * 100" [style.height.%]="box.height * 100"></div>
+                }
+              </div>
+  </ng-template>
+
 @if (expandedImage() && imageUrl() && selectedMedia()?.media_type === 'image') {
   <div class="curation-lightbox" role="presentation" (click)="expandedImage.set(false)">
     <div class="curation-lightbox__content" role="dialog" aria-modal="true" aria-label="Fotografia ampliada" (click)="$event.stopPropagation()">

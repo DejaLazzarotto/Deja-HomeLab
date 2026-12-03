@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, computed, effect, inject, input, signal } from '@angular/core';
@@ -38,6 +39,7 @@ interface FaceItem {
 interface ReferenceItem {
   readonly id: string;
   readonly face_id: string;
+  readonly media_id: string;
   readonly person_id: string;
 }
 interface AvatarFaceItem {
@@ -55,12 +57,31 @@ interface Box {
   readonly width: number;
   readonly height: number;
 }
+interface CorrectionReplacement extends Box {
+  readonly person_id: string;
+}
+
+interface CorrectionSnapshot {
+  readonly faces: readonly FaceItem[];
+  readonly faceTotal: number;
+  readonly selectedFaceId: string | null;
+  readonly chosenPersonId: string;
+  readonly removed: boolean;
+  readonly newFaceId: string | null;
+  readonly replacement: CorrectionReplacement | null;
+  readonly taught: boolean;
+  readonly taughtFaceIds: readonly string[];
+  readonly drawing: boolean;
+  readonly draft: Box | null;
+  readonly removeMediaLink: boolean;
+}
+
 type CurationTab = 'recognition' | 'people' | 'avatars';
 
 @Component({
   selector: 'deja-curation-management',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, NgTemplateOutlet],
   templateUrl: './curation-management.html',
   styleUrl: './curation-management.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -121,6 +142,27 @@ export class CurationManagementComponent implements OnDestroy {
   readonly creatingPerson = signal(false);
   readonly newPersonName = signal('');
   readonly references = signal<readonly ReferenceItem[]>([]);
+
+  readonly correctionReference = signal<ReferenceItem | null>(null);
+  readonly correctionOpen = signal(false);
+  readonly correctionLoading = signal(false);
+  readonly correctionRemoved = signal(false);
+  readonly correctionNewFaceId = signal<string | null>(null);
+  readonly correctionTaught = signal(false);
+  readonly correctionTaughtFaceIds = signal<readonly string[]>([]);
+  private correctionFaceSequence = 0;
+  readonly correctionRemoveMediaLink = signal(true);
+
+  readonly correctionReplacement = signal<CorrectionReplacement | null>(null);
+  readonly correctionHistory = signal<readonly CorrectionSnapshot[]>([]);
+  readonly correctionCanUndo = computed(
+    () => this.correctionHistory().length > 0
+  );
+  private correctionOriginal: CorrectionSnapshot | null = null;
+
+  private correctionScrollPosition = 0;
+  private correctionSequence = 0;
+
   readonly referenceUrls = signal<ReadonlyMap<string, string>>(new Map());
   readonly referencePage = signal(0);
   readonly referenceTotal = signal(0);
@@ -163,7 +205,14 @@ export class CurationManagementComponent implements OnDestroy {
 
   @HostListener("document:keydown.escape")
   closeExpandedImage(): void {
-    this.expandedImage.set(false);
+    if (this.expandedImage()) {
+      this.expandedImage.set(false);
+      return;
+    }
+
+    if (this.correctionOpen()) {
+      void this.cancelReferenceCorrection();
+    }
   }
 
   ngOnDestroy(): void {
@@ -594,6 +643,11 @@ export class CurationManagementComponent implements OnDestroy {
   }
 
   selectFace(face: FaceItem): void {
+    if (
+      this.correctionOpen() &&
+      (this.drawing() || this.busy())
+    ) return;
+
     if (this.selectedFaceId() === face.id) {
       this.selectedFaceId.set(null);
       this.chosenPersonId.set('');
@@ -657,7 +711,95 @@ export class CurationManagementComponent implements OnDestroy {
     }
   }
 
+  private saveCorrectionDrawing(): void {
+    const personId = this.chosenPersonId();
+    const box = this.draft();
+    const selected = this.selectedFace();
+
+    if (
+      !this.correctionOpen() ||
+      !this.canManage() ||
+      this.correctionLoading() ||
+      this.busy() ||
+      this.selectedMedia()?.id !== this.correctionReference()?.media_id ||
+      !personId ||
+      !this.people().some(person => person.id === personId) ||
+      this.dragStart !== null
+    ) return;
+
+    if (!this.drawing()) {
+      if (!selected) return;
+
+      if (
+        selected.person_id === personId &&
+        selected.status === 'confirmed'
+      ) return;
+
+      this.rememberCorrectionState();
+
+      this.faces.update(items => items.map(face =>
+        face.id === selected.id
+          ? {
+              ...face,
+              person_id: personId,
+              status: 'confirmed' as const,
+              confidence: null,
+            }
+          : face
+      ));
+
+      this.correctionTaughtFaceIds.update(ids =>
+        ids.filter(id => id !== selected.id)
+      );
+
+      this.error.set(null);
+      this.message.set('Identificação salva.');
+      return;
+    }
+
+    if (!box) return;
+
+    if (
+      ![box.x, box.y, box.width, box.height].every(Number.isFinite) ||
+      box.x < 0 ||
+      box.y < 0 ||
+      box.width < 0.02 ||
+      box.height < 0.02 ||
+      box.x + box.width > 1.000001 ||
+      box.y + box.height > 1.000001
+    ) {
+      this.error.set('Desenhe uma marcação facial válida.');
+      return;
+    }
+
+    this.rememberCorrectionState();
+
+    const face: FaceItem = {
+      ...box,
+      person_id: personId,
+      id: `correction-temporary-face-${++this.correctionFaceSequence}`,
+      origin: 'manual',
+      status: 'confirmed',
+      confidence: null,
+    };
+
+    this.faces.update(items => [...items, face]);
+    this.faceTotal.set(this.faces().length);
+    this.draft.set(null);
+    this.drawing.set(false);
+    this.selectedFaceId.set(face.id);
+    this.chosenPersonId.set(personId);
+    this.error.set(null);
+    this.message.set('Nova marcação salva.');
+  }
+
   async saveDrawing(): Promise<void> {
+
+    if (this.correctionOpen()) {
+      this.saveCorrectionDrawing();
+      return;
+    }
+
     const item = this.selectedMedia();
     const box = this.draft();
     if (!item || !box || !this.canManage()) return;
@@ -671,6 +813,7 @@ export class CurationManagementComponent implements OnDestroy {
       this.draft.set(null);
       this.drawing.set(false);
       this.selectFace(face);
+
     }, 'Rosto marcado com sucesso.');
   }
 
@@ -799,10 +942,44 @@ export class CurationManagementComponent implements OnDestroy {
 
   async teach(): Promise<void> {
     const face = this.selectedFace();
-    if (!face || face.status !== 'confirmed' || !this.canManage()) return;
+
+    if (
+      !face ||
+      face.status !== 'confirmed' ||
+      !this.canManage() ||
+      this.busy()
+    ) return;
+
+    if (this.correctionOpen()) {
+      if (
+        this.correctionLoading() ||
+        this.drawing() ||
+        !face.person_id ||
+        this.chosenPersonId() !== face.person_id ||
+        this.correctionTaughtFaceIds().includes(face.id) ||
+        this.selectedMedia()?.id !== this.correctionReference()?.media_id
+      ) return;
+
+      this.rememberCorrectionState();
+
+      this.correctionTaughtFaceIds.update(ids => [...ids, face.id]);
+
+      this.error.set(null);
+      this.message.set('Referência registrada para ensino à IA.');
+
+      return;
+    }
+
     await this.mutate(async () => {
-      await firstValueFrom(this.http.post(`/api/fotos/curation/faces/${face.id}/teach`, {}));
+      await firstValueFrom(
+        this.http.post(
+          `/api/fotos/curation/faces/${face.id}/teach`,
+          {},
+        ),
+      );
+
       await this.loadReferences();
+
     }, 'Referência facial salva para futuras sugestões.');
   }
 
@@ -840,6 +1017,448 @@ export class CurationManagementComponent implements OnDestroy {
       }
     } catch (error) {
       this.error.set(this.errorMessage(error));
+    }
+  }
+
+  private captureCorrectionState(): CorrectionSnapshot {
+    return {
+      faces: [...this.faces()],
+      faceTotal: this.faceTotal(),
+      selectedFaceId: this.selectedFaceId(),
+      chosenPersonId: this.chosenPersonId(),
+      removed: this.correctionRemoved(),
+      newFaceId: this.correctionNewFaceId(),
+      replacement: this.correctionReplacement(),
+      taught: this.correctionTaught(),
+      taughtFaceIds: [...this.correctionTaughtFaceIds()],
+      drawing: this.drawing(),
+      draft: this.draft(),
+      removeMediaLink: this.correctionRemoveMediaLink(),
+    };
+  }
+
+  private rememberCorrectionState(): void {
+    const snapshot = this.captureCorrectionState();
+
+    this.correctionHistory.update(
+      history => [...history, snapshot],
+    );
+  }
+
+  private restoreCorrectionState(
+    snapshot: CorrectionSnapshot,
+  ): void {
+    this.faces.set(snapshot.faces);
+    this.faceTotal.set(snapshot.faceTotal);
+    this.selectedFaceId.set(snapshot.selectedFaceId);
+    this.chosenPersonId.set(snapshot.chosenPersonId);
+    this.correctionRemoved.set(snapshot.removed);
+    this.correctionNewFaceId.set(snapshot.newFaceId);
+    this.correctionReplacement.set(snapshot.replacement);
+    this.correctionTaught.set(snapshot.taught);
+    this.correctionTaughtFaceIds.set(snapshot.taughtFaceIds);
+    this.correctionRemoveMediaLink.set(snapshot.removeMediaLink);
+    this.drawing.set(snapshot.drawing);
+    this.draft.set(snapshot.draft);
+    this.dragStart = null;
+    this.error.set(null);
+  }
+
+  undoCorrection(): void {
+    if (
+      !this.correctionOpen() ||
+      !this.canManage() ||
+      this.correctionLoading() ||
+      this.busy() ||
+      !this.correctionCanUndo()
+    ) return;
+
+    const history = this.correctionHistory();
+    const snapshot = history[history.length - 1];
+
+    this.restoreCorrectionState(snapshot);
+
+    this.correctionHistory.set(
+      history.slice(0, -1),
+    );
+
+    this.message.set('Última alteração desfeita.');
+  }
+
+  async openReferenceCorrection(
+    reference: ReferenceItem,
+  ): Promise<void> {
+    if (!this.canManage() || this.busy() || this.correctionOpen()) return;
+
+    const sequence = ++this.correctionSequence;
+
+    this.correctionScrollPosition = window.scrollY;
+    this.correctionReference.set(reference);
+    this.correctionOriginal = null;
+    this.correctionFaceSequence = 0;
+    this.correctionTaughtFaceIds.set([]);
+    this.correctionReplacement.set(null);
+    this.correctionHistory.set([]);
+    this.correctionNewFaceId.set(null);
+    this.correctionTaught.set(false);
+    this.correctionRemoved.set(false);
+    this.correctionRemoveMediaLink.set(true);
+    this.correctionLoading.set(true);
+    this.correctionOpen.set(true);
+    this.error.set(null);
+    this.message.set(null);
+
+    try {
+      const item = await firstValueFrom(
+        this.http.get<MediaItem>(
+          `/api/fotos/media/${reference.media_id}`,
+        ),
+      );
+
+      if (this.destroyed || sequence !== this.correctionSequence) return;
+
+      if (item.media_type !== 'image') {
+        throw new Error('A referencia nao pertence a uma fotografia.');
+      }
+
+      await this.selectMedia(item);
+
+      if (this.destroyed || sequence !== this.correctionSequence) return;
+
+      if (!this.imageUrl()) {
+        throw new Error('Nao foi possivel carregar a fotografia.');
+      }
+
+      let face = this.faces().find(
+        item => item.id === reference.face_id,
+      );
+
+      while (
+        this.faces().length < this.faceTotal()
+      ) {
+        const previousCount = this.faces().length;
+
+        await this.loadMoreFaces();
+
+        if (
+          this.destroyed ||
+          sequence !== this.correctionSequence
+        ) return;
+
+        if (this.faces().length <= previousCount) break;
+
+        face = this.faces().find(
+          item => item.id === reference.face_id,
+        );
+      }
+
+      if (this.faces().length < this.faceTotal()) {
+        throw new Error(
+          'Não foi possível carregar todas as marcações faciais.'
+        );
+      }
+
+      if (!face || face.person_id !== reference.person_id ||
+          face.status !== 'confirmed') {
+        throw new Error('Marcacao facial correspondente nao encontrada.');
+      }
+
+      this.selectFace(face);
+      this.correctionOriginal = this.captureCorrectionState();
+
+    } catch (error) {
+      if (sequence === this.correctionSequence) {
+        this.error.set(
+          error instanceof Error
+            ? error.message
+            : this.errorMessage(error),
+        );
+        this.correctionOpen.set(false);
+        this.correctionReference.set(null);
+        this.correctionOriginal = null;
+        this.correctionReplacement.set(null);
+        this.correctionHistory.set([]);
+        await this.selectMedia(null);
+      }
+    } finally {
+      if (sequence === this.correctionSequence) {
+        this.correctionLoading.set(false);
+      }
+    }
+  }
+
+  async removeCorrectionFace(): Promise<void> {
+    const reference = this.correctionReference();
+    const face = this.selectedFace();
+
+    if (
+      !this.canManage() ||
+      !this.correctionOpen() ||
+      this.correctionLoading() ||
+      this.busy() ||
+      this.drawing() ||
+      !reference ||
+      !face ||
+      this.selectedMedia()?.id !== reference.media_id
+    ) return;
+
+    this.rememberCorrectionState();
+
+    this.faces.update(items =>
+      items.filter(item => item.id !== face.id)
+    );
+
+    this.correctionTaughtFaceIds.update(ids =>
+      ids.filter(id => id !== face.id)
+    );
+
+    this.faceTotal.set(this.faces().length);
+    this.selectedFaceId.set(null);
+    this.chosenPersonId.set('');
+    this.error.set(null);
+    this.message.set('Marcação removida.');
+  }
+
+  toggleCorrectionDrawing(): void {
+    if (
+      !this.correctionOpen() ||
+      !this.canManage() ||
+      this.correctionLoading() ||
+      this.busy() ||
+      this.selectedMedia()?.id !== this.correctionReference()?.media_id
+    ) return;
+
+    this.rememberCorrectionState();
+
+    if (this.drawing()) {
+      this.drawing.set(false);
+      this.draft.set(null);
+      this.dragStart = null;
+      this.chosenPersonId.set('');
+      this.error.set(null);
+      this.message.set('Desenho cancelado.');
+      return;
+    }
+
+    this.expandedImage.set(false);
+    this.selectedFaceId.set(null);
+    this.chosenPersonId.set('');
+    this.creatingPerson.set(false);
+    this.newPersonName.set('');
+    this.dragStart = null;
+    this.draft.set(null);
+    this.drawing.set(true);
+    this.error.set(null);
+    this.message.set('Desenhe o rosto na fotografia.');
+  }
+
+  setCorrectionRemoveMediaLink(value: boolean): void {
+    if (
+      !this.correctionOpen() ||
+      !this.canManage() ||
+      this.correctionLoading() ||
+      this.busy() ||
+      value === this.correctionRemoveMediaLink()
+    ) return;
+
+    this.rememberCorrectionState();
+
+    this.correctionRemoveMediaLink.set(value);
+    this.error.set(null);
+
+    this.message.set(
+      value
+        ? 'Remocao do vinculo selecionada.'
+        : 'Vinculo com a pessoa sera preservado.'
+    );
+  }
+
+  private resetCorrectionState(): void {
+    this.correctionReference.set(null);
+    this.correctionOriginal = null;
+    this.correctionFaceSequence = 0;
+    this.correctionTaughtFaceIds.set([]);
+    this.correctionHistory.set([]);
+    this.correctionReplacement.set(null);
+    this.correctionNewFaceId.set(null);
+    this.correctionTaught.set(false);
+    this.correctionRemoved.set(false);
+    this.correctionRemoveMediaLink.set(true);
+    this.selectedFaceId.set(null);
+    this.chosenPersonId.set('');
+    this.creatingPerson.set(false);
+    this.newPersonName.set('');
+    this.drawing.set(false);
+    this.draft.set(null);
+    this.dragStart = null;
+    this.expandedImage.set(false);
+    this.correctionOpen.set(false);
+  }
+
+  async cancelReferenceCorrection(): Promise<void> {
+    if (
+      !this.correctionOpen() ||
+      this.correctionLoading() ||
+      this.busy()
+    ) return;
+
+    const scrollPosition = this.correctionScrollPosition;
+
+    ++this.correctionSequence;
+
+    if (this.correctionOriginal) {
+      this.restoreCorrectionState(
+        this.correctionOriginal,
+      );
+    }
+
+    await this.selectMedia(null);
+
+    if (this.destroyed) return;
+
+    this.resetCorrectionState();
+
+    this.error.set(null);
+    this.message.set(null);
+
+    requestAnimationFrame(() => {
+      if (!this.destroyed) {
+        window.scrollTo(0, scrollPosition);
+      }
+    });
+  }
+
+  async closeReferenceCorrection(): Promise<void> {
+    const reference = this.correctionReference();
+
+    if (
+      !reference ||
+      !this.correctionOpen() ||
+      !this.canManage() ||
+      this.correctionLoading() ||
+      this.busy() ||
+      !this.correctionOriginal ||
+      this.drawing() ||
+      this.draft() !== null ||
+      this.selectedMedia()?.id !== reference.media_id
+    ) return;
+
+    const scrollPosition = this.correctionScrollPosition;
+    const previousPage = Math.max(1, this.referencePage());
+    const sequence = ++this.correctionSequence;
+
+    const original = this.correctionOriginal.faces;
+    const current = this.faces();
+    const taught = new Set(this.correctionTaughtFaceIds());
+
+    const originalIds = new Set(original.map(face => face.id));
+    const currentIds = new Set(current.map(face => face.id));
+
+    const removedFaceIds = original
+      .filter(face => !currentIds.has(face.id))
+      .map(face => face.id);
+
+    const identifications = current
+      .filter(face => {
+        const before = original.find(item => item.id === face.id);
+
+        return before &&
+          face.person_id &&
+          face.status === 'confirmed' &&
+          (
+            before.person_id !== face.person_id ||
+            before.status !== face.status
+          );
+      })
+      .map(face => ({
+        face_id: face.id,
+        person_id: face.person_id,
+      }));
+
+    const newFaces = current
+      .filter(face => !originalIds.has(face.id))
+      .map(face => ({
+        x: face.x,
+        y: face.y,
+        width: face.width,
+        height: face.height,
+        person_id: face.person_id,
+        teach: taught.has(face.id),
+      }));
+
+    const payload = {
+      remove_media_link: this.correctionRemoveMediaLink(),
+      removed_face_ids: removedFaceIds,
+      identifications,
+      new_faces: newFaces,
+      teach_face_ids: current
+        .filter(face => originalIds.has(face.id) && taught.has(face.id))
+        .map(face => face.id),
+    };
+
+    this.busy.set(true);
+    this.error.set(null);
+    this.message.set('Concluindo a correcao facial...');
+
+    try {
+      await firstValueFrom(
+        this.http.post<void>(
+          `/api/fotos/curation/references/${reference.id}/photograph-correction`,
+          payload,
+        ),
+      );
+
+    } catch (error) {
+      if (!this.destroyed && sequence === this.correctionSequence) {
+        this.error.set(this.errorMessage(error));
+        this.message.set(null);
+        this.busy.set(false);
+      }
+
+      return;
+    }
+
+    if (this.destroyed || sequence !== this.correctionSequence) return;
+
+    this.correctionLoading.set(true);
+
+    try {
+      await this.loadReferences();
+
+      for (let page = 2; page <= previousPage; page++) {
+        if (
+          this.destroyed ||
+          sequence !== this.correctionSequence ||
+          this.references().length >= this.referenceTotal() ||
+          this.referencePage() !== page - 1
+        ) break;
+
+        await this.loadReferences(page);
+      }
+
+    } catch {
+      this.error.set(
+        'Correcao gravada. Nao foi possivel atualizar todas as referencias.'
+      );
+
+    } finally {
+      if (!this.destroyed && sequence === this.correctionSequence) {
+        await this.selectMedia(null);
+
+        this.resetCorrectionState();
+        this.correctionLoading.set(false);
+        this.busy.set(false);
+
+        this.message.set('Correcao facial concluida com sucesso.');
+
+        void this.loadSummary();
+
+        requestAnimationFrame(() => {
+          if (!this.destroyed) {
+            window.scrollTo(0, scrollPosition);
+          }
+        });
+      }
     }
   }
 

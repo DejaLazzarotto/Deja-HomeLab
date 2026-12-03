@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from sqlalchemy import DateTime, Float, ForeignKey, Index, String, UniqueConstraint, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from deja_platform_api.core.database import Base
 
@@ -61,3 +61,10 @@ class FotosFaceReferenceModel(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.now()
     )
+
+    face: Mapped[FotosFaceModel] = relationship(lazy="joined")
+
+    @property
+    def media_id(self) -> str:
+        """Retorna o identificador da midia de origem."""
+        return self.face.media_id

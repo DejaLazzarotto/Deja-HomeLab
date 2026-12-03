@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
 import { CurationManagementComponent } from './curation-management';
@@ -13,7 +14,11 @@ describe('CurationManagementComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CurationManagementComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(CurationManagementComponent);
     component = fixture.componentInstance;
@@ -22,6 +27,530 @@ describe('CurationManagementComponent', () => {
   });
 
   afterEach(() => http.verify());
+
+  const originalFace = {
+    id: 'face-wrong',
+    x: 0.1, y: 0.1, width: 0.2, height: 0.2,
+    origin: 'manual' as const,
+    status: 'confirmed' as const,
+    person_id: 'person-wrong',
+    confidence: null,
+  };
+
+  const unknownFace = {
+    ...originalFace,
+    id: 'face-unknown',
+    x: 0.4,
+    status: 'unknown' as const,
+    person_id: null,
+  };
+
+  const preservedFace = {
+    ...originalFace,
+    id: 'face-preserved',
+    x: 0.7,
+    person_id: 'person-other',
+  };
+
+  const originalFaces = [
+    originalFace,
+    unknownFace,
+    preservedFace,
+  ];
+
+  function preparePhotographCorrection(): void {
+    fixture.componentRef.setInput('canManage', true);
+    fixture.detectChanges();
+
+    component.activeTab.set('people');
+    component.personFilter.set('person-wrong');
+
+    component.selectedMedia.set({
+      id: 'media-correction',
+      original_name: 'grupo.jpg',
+      media_type: 'image',
+      original_date: null,
+    });
+
+    component.people.set([
+      { id: 'person-wrong', name: 'Original', avatar_content_type: null },
+      { id: 'person-correct', name: 'Correta', avatar_content_type: null },
+      { id: 'person-other', name: 'Outra', avatar_content_type: null },
+      { id: 'person-new', name: 'Nova', avatar_content_type: null },
+    ]);
+
+    component.faces.set([...originalFaces]);
+    component.faceTotal.set(originalFaces.length);
+
+    component.correctionReference.set({
+      id: 'reference-wrong',
+      face_id: originalFace.id,
+      media_id: 'media-correction',
+      person_id: 'person-wrong',
+    });
+
+    component.correctionOpen.set(true);
+    component.correctionRemoveMediaLink.set(true);
+    component.selectedFaceId.set(originalFace.id);
+    component.chosenPersonId.set(originalFace.person_id);
+
+    const internal = component as unknown as {
+      captureCorrectionState(): unknown;
+      correctionOriginal: unknown;
+    };
+
+    internal.correctionOriginal =
+      internal.captureCorrectionState();
+  }
+
+  async function drawCorrectionFace(
+    personId: string,
+    x: number,
+  ): Promise<void> {
+    component.toggleCorrectionDrawing();
+
+    expect(component.drawing()).toBe(true);
+
+    component.draft.set({
+      x, y: 0.5, width: 0.2, height: 0.2,
+    });
+
+    component.chosenPersonId.set(personId);
+
+    await component.saveDrawing();
+
+    expect(component.drawing()).toBe(false);
+    expect(component.draft()).toBeNull();
+  }
+
+  it('removes a selected face temporarily and restores it on undo', async () => {
+    preparePhotographCorrection();
+
+    await component.removeCorrectionFace();
+
+    expect(component.faces()).toEqual([
+      unknownFace,
+      preservedFace,
+    ]);
+    expect(component.faceTotal()).toBe(2);
+    expect(component.selectedFaceId()).toBeNull();
+    expect(component.correctionCanUndo()).toBe(true);
+
+    component.undoCorrection();
+
+    expect(component.faces()).toEqual(originalFaces);
+    expect(component.faceTotal()).toBe(3);
+    expect(component.selectedFaceId()).toBe(originalFace.id);
+    expect(component.correctionCanUndo()).toBe(false);
+
+    http.expectNone(() => true);
+  });
+
+  it('allows removing another selected face without changing the original reference', async () => {
+    preparePhotographCorrection();
+
+    component.selectFace(preservedFace);
+    await component.removeCorrectionFace();
+
+    expect(component.faces()).toEqual([
+      originalFace,
+      unknownFace,
+    ]);
+
+    component.undoCorrection();
+
+    expect(component.faces()).toEqual(originalFaces);
+
+    http.expectNone(() => true);
+  });
+
+  it('identifies an existing unknown face and allows undo', async () => {
+    preparePhotographCorrection();
+
+    component.selectFace(unknownFace);
+    component.chosenPersonId.set('person-correct');
+
+    await component.saveDrawing();
+
+    expect(component.selectedFace()).toEqual({
+      ...unknownFace,
+      person_id: 'person-correct',
+      status: 'confirmed',
+    });
+
+    expect(component.faceTotal()).toBe(3);
+
+    component.undoCorrection();
+
+    expect(component.faces()).toEqual(originalFaces);
+
+    http.expectNone(() => true);
+  });
+
+  it('preserves temporary operations when the transaction fails', async () => {
+    preparePhotographCorrection();
+
+    await component.removeCorrectionFace();
+
+    const closing = component.closeReferenceCorrection();
+
+    const request = http.expectOne(
+      '/api/fotos/curation/references/reference-wrong/photograph-correction',
+    );
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      remove_media_link: true,
+      removed_face_ids: [originalFace.id],
+      identifications: [],
+      new_faces: [],
+      teach_face_ids: [],
+    });
+
+    request.flush(
+      { detail: 'Falha simulada.' },
+      { status: 500, statusText: 'Internal Server Error' },
+    );
+
+    await closing;
+
+    expect(component.correctionOpen()).toBe(true);
+    expect(component.busy()).toBe(false);
+    expect(component.error()).toBeTruthy();
+    expect(component.faces()).toEqual([
+      unknownFace,
+      preservedFace,
+    ]);
+
+    component.undoCorrection();
+
+    expect(component.faces()).toEqual(originalFaces);
+
+    http.expectNone(() => true);
+  });
+
+  it('creates and teaches multiple faces independently', async () => {
+    preparePhotographCorrection();
+
+    await drawCorrectionFace('person-correct', 0.1);
+
+    const first = component.selectedFaceId()!;
+
+    await component.teach();
+
+    await drawCorrectionFace('person-new', 0.6);
+
+    const second = component.selectedFaceId()!;
+
+    expect(first).not.toBe(second);
+    expect(component.faceTotal()).toBe(5);
+
+    await component.teach();
+    await component.teach();
+
+    expect(component.correctionTaughtFaceIds()).toEqual([
+      first,
+      second,
+    ]);
+
+    component.undoCorrection();
+
+    expect(component.correctionTaughtFaceIds()).toEqual([
+      first,
+    ]);
+
+    component.undoCorrection();
+
+    expect(component.faceTotal()).toBe(4);
+    expect(component.drawing()).toBe(true);
+    expect(component.draft()).not.toBeNull();
+
+    http.expectNone(() => true);
+  });
+
+  it('cancels all temporary facial operations without writing to the API', async () => {
+    preparePhotographCorrection();
+
+    await component.removeCorrectionFace();
+
+    component.selectFace(unknownFace);
+    component.chosenPersonId.set('person-correct');
+
+    await component.saveDrawing();
+    await component.teach();
+
+    await drawCorrectionFace('person-new', 0.6);
+
+    await component.teach();
+
+    component.setCorrectionRemoveMediaLink(false);
+
+    await component.cancelReferenceCorrection();
+
+    expect(component.correctionOpen()).toBe(false);
+    expect(component.correctionHistory()).toEqual([]);
+    expect(component.correctionTaughtFaceIds()).toEqual([]);
+    expect(component.selectedMedia()).toBeNull();
+    expect(component.activeTab()).toBe('people');
+    expect(component.personFilter()).toBe('person-wrong');
+
+    http.expectNone(() => true);
+  });
+
+  it('commits multiple facial operations in a single transaction', async () => {
+    preparePhotographCorrection();
+
+    await component.removeCorrectionFace();
+
+    component.selectFace(unknownFace);
+    component.chosenPersonId.set('person-correct');
+
+    await component.saveDrawing();
+    await component.teach();
+
+    await drawCorrectionFace('person-new', 0.6);
+    await component.teach();
+
+    http.expectNone(() => true);
+
+    const closing = component.closeReferenceCorrection();
+
+    const request = http.expectOne(
+      '/api/fotos/curation/references/reference-wrong/photograph-correction',
+    );
+
+    expect(request.request.method).toBe('POST');
+
+    expect(request.request.body).toEqual({
+      remove_media_link: true,
+      removed_face_ids: [originalFace.id],
+      identifications: [{
+        face_id: unknownFace.id,
+        person_id: 'person-correct',
+      }],
+      new_faces: [{
+        x: 0.6,
+        y: 0.5,
+        width: 0.2,
+        height: 0.2,
+        person_id: 'person-new',
+        teach: true,
+      }],
+      teach_face_ids: [unknownFace.id],
+    });
+
+    await component.cancelReferenceCorrection();
+    await component.closeReferenceCorrection();
+
+    expect(component.correctionOpen()).toBe(true);
+
+    http.expectNone(() => true);
+
+    request.flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+
+    await Promise.resolve();
+
+    http.expectOne(
+      '/api/fotos/curation/people/person-wrong/references?page=1&page_size=50',
+    ).flush({
+      items: [],
+      page: 1,
+      total: 0,
+      total_pages: 0,
+    });
+
+    await closing;
+
+    http.expectOne('/api/fotos/curation/summary')
+      .flush({ pending: 0, unknown: 0 });
+
+    expect(component.correctionOpen()).toBe(false);
+    expect(component.correctionHistory()).toEqual([]);
+    expect(component.correctionTaughtFaceIds()).toEqual([]);
+    expect(component.activeTab()).toBe('people');
+    expect(component.personFilter()).toBe('person-wrong');
+    expect(component.busy()).toBe(false);
+
+    http.expectNone(() => true);
+  });
+
+  it('opens the original photograph and selects the incorrect reference face', async () => {
+    fixture.componentRef.setInput('canManage', true);
+    fixture.detectChanges();
+
+    const media = {
+      id: 'media-correction',
+      original_name: 'grupo.jpg',
+      media_type: 'image' as const,
+      original_date: null,
+    };
+
+    const wrongFace = {
+      id: 'face-wrong',
+      x: 0.1, y: 0.1, width: 0.2, height: 0.2,
+      origin: 'manual' as const,
+      status: 'confirmed' as const,
+      person_id: 'person-wrong',
+      confidence: null,
+    };
+
+    const otherFace = {
+      ...wrongFace,
+      id: 'face-other',
+      person_id: 'person-other',
+      x: 0.5,
+    };
+
+    const reference = {
+      id: 'reference-wrong',
+      face_id: wrongFace.id,
+      media_id: media.id,
+      person_id: 'person-wrong',
+    };
+
+    const createUrl = vi.spyOn(URL, 'createObjectURL')
+      .mockReturnValue('blob:correction-preview');
+
+    try {
+      const opening = component.openReferenceCorrection(reference);
+
+      expect(component.correctionOpen()).toBe(true);
+      expect(component.correctionLoading()).toBe(true);
+
+      http.expectOne('/api/fotos/media/media-correction')
+        .flush(media);
+
+      await Promise.resolve();
+
+      http.expectOne('/api/fotos/media/media-correction/preview')
+        .flush(new Blob(['photo'], { type: 'image/webp' }));
+
+      http.expectOne(
+        '/api/fotos/curation/media/media-correction/faces?page=1&page_size=50',
+      ).flush({
+        items: [wrongFace, otherFace],
+        page: 1,
+        total: 2,
+        total_pages: 1,
+      });
+
+      http.expectOne('/api/fotos/media/media-correction')
+        .flush({
+          ...media,
+          rotation_degrees: 0,
+          album_id: 'album-original',
+        });
+
+      await opening;
+
+      expect(component.correctionOpen()).toBe(true);
+      expect(component.correctionLoading()).toBe(false);
+      expect(component.correctionRemoved()).toBe(false);
+      expect(component.correctionReference()).toEqual(reference);
+      expect(component.selectedMedia()?.id).toBe(media.id);
+      expect(component.imageUrl()).toBe('blob:correction-preview');
+      expect(component.faces()).toEqual([wrongFace, otherFace]);
+      expect(component.selectedFaceId()).toBe(wrongFace.id);
+      expect(component.faceTotal()).toBe(2);
+      expect(component.error()).toBeNull();
+
+      http.expectNone(req => req.method !== 'GET');
+    } finally {
+      createUrl.mockRestore();
+    }
+  });
+
+  it('preserves loaded reference pages after closing correction', async () => {
+    fixture.componentRef.setInput('canManage', true);
+    fixture.detectChanges();
+
+    component.activeTab.set('people');
+    component.personFilter.set('person-wrong');
+    component.referencePage.set(2);
+    component.referenceTotal.set(52);
+    component.correctionOpen.set(true);
+    component.correctionRemoved.set(true);
+
+    component.selectedMedia.set({
+      id: 'media-correction',
+      original_name: 'grupo.jpg',
+      media_type: 'image',
+      original_date: null,
+    });
+
+    component.correctionReference.set({
+      id: 'reference-wrong',
+      face_id: 'face-wrong',
+      media_id: 'media-correction',
+      person_id: 'person-wrong',
+    });
+
+
+    const references = Array.from({ length: 51 }, (_, index) => ({
+      id: `reference-${index + 1}`,
+      face_id: `face-${index + 1}`,
+      media_id: `media-${index + 1}`,
+      person_id: 'person-wrong',
+    }));
+
+    const loadReferences = vi.spyOn(component, 'loadReferences')
+      .mockImplementation(async (page = 1) => {
+        component.referencePage.set(page);
+        component.referenceTotal.set(references.length);
+
+        const items = references.slice(
+          (page - 1) * 50,
+          page * 50,
+        );
+
+        component.references.set(
+          page === 1
+            ? items
+            : [...component.references(), ...items],
+        );
+      });
+
+    try {
+      preparePhotographCorrection();
+      await component.removeCorrectionFace();
+
+      const closing = component.closeReferenceCorrection();
+
+      const request = http.expectOne(
+        '/api/fotos/curation/references/reference-wrong/photograph-correction',
+      );
+
+      expect(request.request.method).toBe('POST');
+
+      request.flush(null, {
+        status: 204,
+        statusText: 'No Content',
+      });
+
+      await closing;
+
+      http.expectOne('/api/fotos/curation/summary')
+        .flush({ pending: 0, unknown: 0 });
+
+      expect(loadReferences).toHaveBeenCalledTimes(2);
+      expect(loadReferences).toHaveBeenNthCalledWith(1);
+      expect(loadReferences).toHaveBeenNthCalledWith(2, 2);
+
+      expect(component.referencePage()).toBe(2);
+      expect(component.referenceTotal()).toBe(51);
+      expect(component.references()).toEqual(references);
+      expect(component.personFilter()).toBe('person-wrong');
+      expect(component.activeTab()).toBe('people');
+      expect(component.correctionOpen()).toBe(false);
+
+      http.expectNone(req => req.method !== 'GET');
+    } finally {
+      loadReferences.mockRestore();
+    }
+  });
 
   it('clears previous avatar faces when selecting another person', async () => {
     component.selectedAvatarPersonId.set('person-a');

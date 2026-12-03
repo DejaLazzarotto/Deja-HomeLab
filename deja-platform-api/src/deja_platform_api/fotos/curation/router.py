@@ -14,6 +14,8 @@ from deja_platform_api.fotos.curation.schemas import (
     FaceDecision,
     FacePage,
     FaceResponse,
+    ReferenceCorrection,
+    PhotographCorrection,
     ReferencePage,
     ReferenceResponse,
 )
@@ -283,6 +285,62 @@ def reference_image(
             user,
         ),
         media_type="image/webp",
+    )
+
+
+@router.post(
+    "/references/{reference_id}/photograph-correction",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def conclude_photograph_correction(
+    reference_id: ResourceId,
+    payload: PhotographCorrection,
+    service: CurationServiceDependency,
+    user: Manager,
+) -> None:
+    """Conclui a revisao integral das marcacoes da fotografia."""
+    service.correct_photograph(
+        reference_id,
+        payload,
+        user,
+    )
+
+
+@router.post(
+    "/references/{reference_id}/correction",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def conclude_reference_correction(
+    reference_id: ResourceId,
+    payload: ReferenceCorrection,
+    service: CurationServiceDependency,
+    user: Manager,
+) -> None:
+    """Conclui todas as alteracoes da correcao facial."""
+    service.correct_reference(
+        reference_id,
+        user,
+        remove_media_link=payload.remove_media_link,
+        replacement_face=payload.replacement_face,
+        teach=payload.teach,
+    )
+
+
+@router.delete(
+    "/references/{reference_id}/correction",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def correct_reference(
+    reference_id: ResourceId,
+    service: CurationServiceDependency,
+    user: Manager,
+    remove_media_link: bool = Query(default=False),
+) -> None:
+    """Remove uma referencia incorreta e sua marcacao facial."""
+    service.correct_reference(
+        reference_id,
+        user,
+        remove_media_link=remove_media_link,
     )
 
 

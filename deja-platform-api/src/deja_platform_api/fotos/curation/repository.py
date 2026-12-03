@@ -122,6 +122,30 @@ class FotosFaceRepository:
             ).all()
         )
 
+    def has_other_confirmed_face(
+        self,
+        face: FotosFaceModel,
+    ) -> bool:
+        """Verifica outras marcacoes confirmadas da mesma pessoa na midia."""
+        if not face.person_id:
+            return False
+
+        statement = (
+            select(FotosFaceModel.id)
+            .where(
+                FotosFaceModel.id != face.id,
+                FotosFaceModel.media_id == face.media_id,
+                FotosFaceModel.person_id == face.person_id,
+                FotosFaceModel.status == "confirmed",
+                FotosFaceModel.organization_id == face.organization_id,
+                FotosFaceModel.tenant_id == face.tenant_id,
+                FotosFaceModel.environment_id == face.environment_id,
+            )
+            .limit(1)
+        )
+
+        return self.session.scalar(statement) is not None
+
     def reference_for_face(self, face_id: str) -> FotosFaceReferenceModel | None:
         return self.session.scalar(
             select(FotosFaceReferenceModel).where(FotosFaceReferenceModel.face_id == face_id)

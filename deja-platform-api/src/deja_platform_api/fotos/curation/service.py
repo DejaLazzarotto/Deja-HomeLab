@@ -1,5 +1,6 @@
 """Revisão de rostos e ensino de referências com isolamento institucional."""
 
+import logging
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
@@ -20,7 +21,11 @@ from deja_platform_api.core.exceptions import (
 from deja_platform_api.fotos.curation import engine
 from deja_platform_api.fotos.curation.models import FotosFaceModel, FotosFaceReferenceModel
 from deja_platform_api.fotos.curation.repository import FotosFaceRepository
-from deja_platform_api.fotos.curation.schemas import FaceCreate
+from deja_platform_api.fotos.curation.schemas import (
+    FaceCreate,
+    ReferenceCorrection,
+    PhotographCorrection,
+)
 from deja_platform_api.fotos.media.derivative_service import FotosMediaDerivativeService
 from deja_platform_api.fotos.media.models import FotosMediaModel
 from deja_platform_api.fotos.media.service import FotosMediaService
@@ -264,16 +269,13 @@ class FotosCurationService:
             )
         return result
 
-    def create(self, media_id: str, data: FaceCreate, user: AuthenticatedUser) -> FotosFaceModel:
-        self._manager(user)
-        media = self._media(media_id, user)
-        if media.processing_status != "ready":
-            raise FaceInvalid("A mídia precisa estar pronta para marcação.")
-        self._require_image_media(media)
-        self._image(media)
-        if data.person_id:
-            self._person(data.person_id, media, user)
-        face = FotosFaceModel(
+    def _build_manual_face(
+        self,
+        media: FotosMediaModel,
+        data: FaceCreate,
+    ) -> FotosFaceModel:
+        """Constroi uma marcacao manual sem persistir alteracoes."""
+        return FotosFaceModel(
             id=str(uuid4()),
             media_id=media.id,
             organization_id=media.organization_id,
@@ -287,6 +289,17 @@ class FotosCurationService:
             status="confirmed" if data.person_id else "unknown",
             person_id=data.person_id,
         )
+
+    def create(self, media_id: str, data: FaceCreate, user: AuthenticatedUser) -> FotosFaceModel:
+        self._manager(user)
+        media = self._media(media_id, user)
+        if media.processing_status != "ready":
+            raise FaceInvalid("A mídia precisa estar pronta para marcação.")
+        self._require_image_media(media)
+        self._image(media)
+        if data.person_id:
+            self._person(data.person_id, media, user)
+        face = self._build_manual_face(media, data)
         self.repo.add(face)
         if data.person_id:
             self._ensure_link(data.person_id, media)
@@ -353,16 +366,12 @@ class FotosCurationService:
             person.environment_id, person_id=person.id, page=page, page_size=page_size
         )
 
-    def teach(self, face_id: str, user: AuthenticatedUser) -> FotosFaceReferenceModel:
-        self._manager(user)
-        face, media = self._face(face_id, user)
-        self._require_image_media(media)
-        if face.status != "confirmed" or not face.person_id:
-            raise FaceInvalid("Confirme a pessoa antes de ensinar a IA.")
-        existing = self.repo.reference_for_face(face.id)
-        if existing:
-            return existing
-        self._person(face.person_id, media, user)
+    def _prepare_reference_image(
+        self,
+        face: FotosFaceModel,
+        media: FotosMediaModel,
+    ) -> bytes:
+        """Valida e prepara a referencia facial sem persistir alteracoes."""
         crop = crop_face(self._image(media), face)
         try:
             from PIL import ImageStat
@@ -376,6 +385,19 @@ class FotosCurationService:
         crop.thumbnail((320, 320))
         output = BytesIO()
         crop.save(output, format="WEBP", quality=90)
+        return output.getvalue()
+
+    def teach(self, face_id: str, user: AuthenticatedUser) -> FotosFaceReferenceModel:
+        self._manager(user)
+        face, media = self._face(face_id, user)
+        self._require_image_media(media)
+        if face.status != "confirmed" or not face.person_id:
+            raise FaceInvalid("Confirme a pessoa antes de ensinar a IA.")
+        existing = self.repo.reference_for_face(face.id)
+        if existing:
+            return existing
+        self._person(face.person_id, media, user)
+        image_bytes = self._prepare_reference_image(face, media)
         key = (
             Path("fotos")
             / media.organization_id
@@ -387,7 +409,7 @@ class FotosCurationService:
         )
         path = self.settings.uploads_dir / key
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(output.getvalue())
+        path.write_bytes(image_bytes)
         reference = FotosFaceReferenceModel(
             id=str(uuid4()),
             face_id=face.id,
@@ -419,6 +441,491 @@ class FotosCurationService:
         if not path.is_file():
             raise FaceNotFound("Arquivo de referência não encontrado.")
         return path
+
+    def correct_reference(
+        self,
+        reference_id: str,
+        user: AuthenticatedUser,
+        *,
+        remove_media_link: bool = False,
+        replacement_face: FaceCreate | None = None,
+        teach: bool = False,
+    ) -> None:
+        """Corrige uma referencia facial em uma unica transacao."""
+        correction = ReferenceCorrection(
+            remove_media_link=remove_media_link,
+            replacement_face=replacement_face,
+            teach=teach,
+        )
+        self._manager(user)
+
+        reference = self.session.get(
+            FotosFaceReferenceModel,
+            reference_id,
+        )
+
+        if reference is None:
+            raise FaceNotFound("Referencia facial nao encontrada.")
+
+        face, media = self._face(reference.face_id, user)
+
+        self.person_service.find_by_id(reference.person_id, user)
+
+        if (
+            reference.person_id != face.person_id
+            or face.status != "confirmed"
+            or (
+                reference.organization_id,
+                reference.tenant_id,
+                reference.environment_id,
+            ) != (
+                media.organization_id,
+                media.tenant_id,
+                media.environment_id,
+            )
+        ):
+            raise FaceInvalid(
+                "Referencia facial inconsistente com a marcacao."
+            )
+
+        self._require_image_media(media)
+
+        new_face = None
+        new_reference = None
+        new_reference_path = None
+        new_reference_bytes = None
+
+        if correction.replacement_face is not None:
+            if media.processing_status != "ready":
+                raise FaceInvalid(
+                    "A midia precisa estar pronta para marcacao."
+                )
+
+            self._image(media)
+
+            chosen_person_id = correction.replacement_face.person_id
+
+            self._person(chosen_person_id, media, user)
+
+            new_face = self._build_manual_face(
+                media,
+                correction.replacement_face,
+            )
+
+            if correction.teach:
+                new_reference_bytes = self._prepare_reference_image(
+                    new_face,
+                    media,
+                )
+
+                key = (
+                    Path("fotos")
+                    / media.organization_id
+                    / media.tenant_id
+                    / media.environment_id
+                    / "face-references"
+                    / chosen_person_id
+                    / f"{new_face.id}.webp"
+                )
+
+                new_reference_path = self.settings.uploads_dir / key
+
+                new_reference = FotosFaceReferenceModel(
+                    id=str(uuid4()),
+                    face_id=new_face.id,
+                    person_id=chosen_person_id,
+                    organization_id=media.organization_id,
+                    tenant_id=media.tenant_id,
+                    environment_id=media.environment_id,
+                    storage_key=key.as_posix(),
+                )
+
+        reference_path = (
+            self.settings.uploads_dir / reference.storage_key
+        )
+
+        other_confirmed = self.repo.has_other_confirmed_face(face)
+
+        link = None
+
+        if remove_media_link and not other_confirmed:
+            link = self.session.get(
+                FotosPersonMediaModel,
+                (reference.person_id, media.id),
+            )
+
+            if link is not None and (
+                link.organization_id,
+                link.tenant_id,
+                link.environment_id,
+            ) != (
+                media.organization_id,
+                media.tenant_id,
+                media.environment_id,
+            ):
+                raise FaceInvalid(
+                    "Vinculo da pessoa fora do ambiente da midia."
+                )
+
+        try:
+            replacement_link = None
+
+            if new_face is not None:
+                replacement_link = self.session.get(
+                    FotosPersonMediaModel,
+                    (new_face.person_id, media.id),
+                )
+
+                if replacement_link is not None and (
+                    replacement_link.organization_id,
+                    replacement_link.tenant_id,
+                    replacement_link.environment_id,
+                ) != (
+                    media.organization_id,
+                    media.tenant_id,
+                    media.environment_id,
+                ):
+                    raise FaceInvalid(
+                        "Vinculo da nova pessoa fora do ambiente da midia."
+                    )
+
+            self.session.delete(reference)
+            self.session.flush()
+
+            self.session.delete(face)
+
+            if link is not None:
+                if (
+                    new_face is None
+                    or new_face.person_id != reference.person_id
+                ):
+                    self.session.delete(link)
+
+            self.session.flush()
+
+            if new_face is not None:
+                self.session.add(new_face)
+
+                if replacement_link is None:
+                    self.session.add(
+                        FotosPersonMediaModel(
+                            person_id=new_face.person_id,
+                            media_id=media.id,
+                            organization_id=media.organization_id,
+                            tenant_id=media.tenant_id,
+                            environment_id=media.environment_id,
+                        )
+                    )
+
+                self.session.flush()
+
+            if new_reference is not None:
+                new_reference_path.parent.mkdir(
+                    parents=True,
+                    exist_ok=True,
+                )
+
+                new_reference_path.write_bytes(new_reference_bytes)
+
+                self.session.add(new_reference)
+                self.session.flush()
+
+            self.session.commit()
+
+        except Exception:
+            self.session.rollback()
+
+            if new_reference_path is not None:
+                try:
+                    new_reference_path.unlink(missing_ok=True)
+                except OSError:
+                    logging.getLogger(__name__).exception(
+                        "Falha ao limpar arquivo da correcao interrompida."
+                    )
+
+            raise
+
+        try:
+            reference_path.unlink(missing_ok=True)
+        except OSError:
+            logging.getLogger(__name__).warning(
+                "Nao foi possivel remover o arquivo de referencia %s.",
+                reference_id,
+                exc_info=True,
+            )
+
+    def correct_photograph(
+        self,
+        reference_id: str,
+        correction: PhotographCorrection,
+        user: AuthenticatedUser,
+    ) -> None:
+        """Aplica todas as alteracoes da fotografia em uma transacao."""
+        self._manager(user)
+
+        reference = self.session.get(
+            FotosFaceReferenceModel, reference_id
+        )
+
+        if reference is None:
+            raise FaceNotFound("Referencia facial nao encontrada.")
+
+        original_face, media = self._face(reference.face_id, user)
+
+        self.person_service.find_by_id(reference.person_id, user)
+        self._require_image_media(media)
+
+        scope = (
+            media.organization_id,
+            media.tenant_id,
+            media.environment_id,
+        )
+
+        def validate_scope(item):
+            if (
+                item.organization_id,
+                item.tenant_id,
+                item.environment_id,
+            ) != scope:
+                raise FaceInvalid("Registro fora do ambiente da midia.")
+
+        validate_scope(reference)
+
+        if (
+            original_face.status != "confirmed"
+            or original_face.person_id != reference.person_id
+        ):
+            raise FaceInvalid("Referencia facial inconsistente.")
+
+        if media.processing_status != "ready":
+            raise FaceInvalid("A midia precisa estar pronta.")
+
+        original_person_id = reference.person_id
+
+        faces = {
+            face.id: face
+            for face in self.repo.all_for_media(
+                media.id, media.environment_id
+            )
+        }
+
+        for face in faces.values():
+            validate_scope(face)
+
+        removed = set(correction.removed_face_ids)
+
+        identifications = {
+            item.face_id: item.person_id
+            for item in correction.identifications
+        }
+
+        taught = set(correction.teach_face_ids)
+
+        requested = removed | set(identifications) | taught
+
+        if not requested.issubset(faces):
+            raise FaceInvalid(
+                "Existem marcacoes que nao pertencem a fotografia."
+            )
+
+        for person_id in set(identifications.values()):
+            self._person(person_id, media, user)
+
+        new_faces = []
+
+        for item in correction.new_faces:
+            self._person(item.person_id, media, user)
+
+            face = self._build_manual_face(
+                media,
+                FaceCreate(
+                    x=item.x,
+                    y=item.y,
+                    width=item.width,
+                    height=item.height,
+                    person_id=item.person_id,
+                ),
+            )
+
+            new_faces.append((face, item.teach))
+
+        obsolete_paths = []
+        created_paths = []
+        references_to_create = []
+        linked_people = set()
+
+        def discard_reference(face):
+            existing = self.repo.reference_for_face(face.id)
+
+            if existing is not None:
+                validate_scope(existing)
+
+                obsolete_paths.append(
+                    self.settings.uploads_dir / existing.storage_key
+                )
+
+                self.session.delete(existing)
+
+        def prepare_teaching(face):
+            if face.status != "confirmed" or not face.person_id:
+                raise FaceInvalid(
+                    "Identifique o rosto antes de ensinar a IA."
+                )
+
+            self._person(face.person_id, media, user)
+
+            existing = self.repo.reference_for_face(face.id)
+
+            if existing is not None:
+                validate_scope(existing)
+
+                if existing.person_id != face.person_id:
+                    raise FaceInvalid("Referencia facial inconsistente.")
+
+                return
+
+            image_bytes = self._prepare_reference_image(face, media)
+
+            new_reference_id = str(uuid4())
+
+            key = (
+                Path("fotos")
+                / media.organization_id
+                / media.tenant_id
+                / media.environment_id
+                / "face-references"
+                / face.person_id
+                / f"{new_reference_id}.webp"
+            )
+
+            new_reference = FotosFaceReferenceModel(
+                id=new_reference_id,
+                face_id=face.id,
+                person_id=face.person_id,
+                organization_id=media.organization_id,
+                tenant_id=media.tenant_id,
+                environment_id=media.environment_id,
+                storage_key=key.as_posix(),
+            )
+
+            references_to_create.append(
+                (
+                    new_reference,
+                    self.settings.uploads_dir / key,
+                    image_bytes,
+                )
+            )
+
+        try:
+            for face_id in removed:
+                discard_reference(faces[face_id])
+
+            for face_id, person_id in identifications.items():
+                face = faces[face_id]
+
+                if face.person_id != person_id:
+                    discard_reference(face)
+
+            self.session.flush()
+
+            for face_id in removed:
+                self.session.delete(faces.pop(face_id))
+
+            for face_id, person_id in identifications.items():
+                face = faces[face_id]
+
+                if face.person_id != person_id:
+                    face.confidence = None
+
+                face.person_id = person_id
+                face.rejected_person_id = None
+                face.status = "confirmed"
+
+                linked_people.add(person_id)
+
+            for face, teach in new_faces:
+                self.session.add(face)
+                faces[face.id] = face
+                linked_people.add(face.person_id)
+
+                if teach:
+                    taught.add(face.id)
+
+            self.session.flush()
+
+            for face_id in taught:
+                prepare_teaching(faces[face_id])
+
+            for person_id in linked_people:
+                link = self.session.get(
+                    FotosPersonMediaModel,
+                    (person_id, media.id),
+                )
+
+                if link is not None:
+                    validate_scope(link)
+                else:
+                    self.session.add(
+                        FotosPersonMediaModel(
+                            person_id=person_id,
+                            media_id=media.id,
+                            organization_id=media.organization_id,
+                            tenant_id=media.tenant_id,
+                            environment_id=media.environment_id,
+                        )
+                    )
+
+            original_person_remains = any(
+                face.status == "confirmed"
+                and face.person_id == original_person_id
+                for face in faces.values()
+            )
+
+            if (
+                correction.remove_media_link
+                and not original_person_remains
+            ):
+                link = self.session.get(
+                    FotosPersonMediaModel,
+                    (original_person_id, media.id),
+                )
+
+                if link is not None:
+                    validate_scope(link)
+                    self.session.delete(link)
+
+            for new_reference, file_path, image_bytes in references_to_create:
+                file_path.parent.mkdir(parents=True, exist_ok=True)
+
+                created_paths.append(file_path)
+                file_path.write_bytes(image_bytes)
+
+                self.session.add(new_reference)
+
+            self.session.flush()
+            self.session.commit()
+
+        except Exception:
+            self.session.rollback()
+
+            for file_path in created_paths:
+                try:
+                    file_path.unlink(missing_ok=True)
+                except OSError:
+                    logging.getLogger(__name__).exception(
+                        "Falha ao limpar referencia nao confirmada."
+                    )
+
+            raise
+
+        for file_path in obsolete_paths:
+            try:
+                file_path.unlink(missing_ok=True)
+            except OSError:
+                logging.getLogger(__name__).warning(
+                    "Falha ao remover referencia obsoleta.",
+                    exc_info=True,
+                )
 
     def remove_reference(self, reference_id: str, user: AuthenticatedUser) -> None:
         self._manager(user)
