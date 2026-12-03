@@ -236,3 +236,28 @@ deja-curation-management .correction-actions {
     flex: 1 1 100%;
   }
 }
+
+
+/* Dimensionamento da janela de revisao facial da Auditoria */
+
+deja-curation-management .correction-dialog:has(.correction-person-registration) {
+  min-height: 0;
+}
+
+deja-curation-management .correction-dialog:has(.correction-person-registration) .correction-image {
+  flex: 0 0 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+deja-curation-management .correction-dialog:has(.correction-person-registration) .correction-image .image-stage img {
+  max-height: min(42dvh, 440px);
+}
+
+deja-curation-management .correction-person-registration {
+  flex-shrink: 0;
+}
+
+deja-curation-management .correction-person-registration .person-create {
+  margin-top: .5rem;
+}

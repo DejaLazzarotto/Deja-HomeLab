@@ -700,7 +700,56 @@ class FotosCurationService:
         if media.processing_status != "ready":
             raise FaceInvalid("A midia precisa estar pronta.")
 
-        original_person_id = reference.person_id
+        self._apply_photograph_correction(
+            media, correction, user,
+            original_person_id=reference.person_id,
+        )
+
+    def correct_audit_photograph(
+        self,
+        media_id: str,
+        correction: PhotographCorrection,
+        user: AuthenticatedUser,
+    ) -> None:
+        """Revisa rostos diretamente pela Auditoria."""
+        self._manager(user)
+        media = self._media(media_id, user)
+        self._require_image_media(media)
+
+        if (
+            media.processing_status != "ready"
+            or media.audit_returned_to_curation
+            or not (media.curation_completed or media.album_id)
+        ):
+            raise FaceInvalid("A fotografia nao esta disponivel na Auditoria.")
+
+        if correction.remove_media_link:
+            raise FaceInvalid("A Auditoria nao possui uma referencia original.")
+
+        self._apply_photograph_correction(media, correction, user)
+
+    def _apply_photograph_correction(
+        self,
+        media: FotosMediaModel,
+        correction: PhotographCorrection,
+        user: AuthenticatedUser,
+        *,
+        original_person_id: str | None = None,
+    ) -> None:
+        """Executa a revisao facial compartilhada em uma transacao."""
+        scope = (
+            media.organization_id,
+            media.tenant_id,
+            media.environment_id,
+        )
+
+        def validate_scope(item):
+            if (
+                item.organization_id,
+                item.tenant_id,
+                item.environment_id,
+            ) != scope:
+                raise FaceInvalid("Registro fora do ambiente da midia.")
 
         faces = {
             face.id: face
@@ -882,7 +931,8 @@ class FotosCurationService:
             )
 
             if (
-                correction.remove_media_link
+                original_person_id is not None
+                and correction.remove_media_link
                 and not original_person_remains
             ):
                 link = self.session.get(

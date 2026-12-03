@@ -253,6 +253,8 @@ AuditCategory = Literal[
     "without_date",
     "without_time",
     "pending_faces",
+    "unidentified_faces",
+    "suggested_faces",
     "conflicting_dates",
     "unverified_dates",
     "without_album",
@@ -265,7 +267,7 @@ def audit_summary(
     current_user: FotosMediaReader,
     environment_id: str | None = Query(default=None),
 ) -> dict[str, int]:
-    """Totais das seis categorias de auditoria."""
+    """Totais das categorias de auditoria."""
     return service.audit_summary(
         current_user, environment_id=environment_id,
     )

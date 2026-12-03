@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
-import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { FotosEnvironmentOption } from '../../../fotos-environment-option';
@@ -90,6 +90,11 @@ export class CurationManagementComponent implements OnDestroy {
   readonly environments = input<readonly FotosEnvironmentOption[]>([]);
   readonly defaultEnvironmentId = input<string | null>(null);
   readonly canManage = input(false);
+  readonly auditMediaId = input<string | null>(null);
+  readonly auditReviewClosed = output<boolean>();
+  readonly correctionMediaId = computed(
+    () => this.auditMediaId() ?? this.correctionReference()?.media_id ?? null
+  );
   readonly canSelectEnvironment = input(false);
   readonly activeTab = signal<CurationTab>(this.restoreActiveTab());
   readonly environmentId = signal('');
@@ -192,6 +197,14 @@ export class CurationManagementComponent implements OnDestroy {
 
   constructor() {
     effect(() => {
+      const auditMediaId = this.auditMediaId();
+
+      if (auditMediaId) {
+        const environment = this.defaultEnvironmentId() ?? '';
+        void this.openAuditCorrection(auditMediaId, environment);
+        return;
+      }
+
       const options = this.environments();
       const preferred = this.defaultEnvironmentId();
       if ((options.length || preferred) && !this.environmentId()) {
@@ -721,7 +734,7 @@ export class CurationManagementComponent implements OnDestroy {
       !this.canManage() ||
       this.correctionLoading() ||
       this.busy() ||
-      this.selectedMedia()?.id !== this.correctionReference()?.media_id ||
+      this.selectedMedia()?.id !== this.correctionMediaId() ||
       !personId ||
       !this.people().some(person => person.id === personId) ||
       this.dragStart !== null
@@ -957,7 +970,7 @@ export class CurationManagementComponent implements OnDestroy {
         !face.person_id ||
         this.chosenPersonId() !== face.person_id ||
         this.correctionTaughtFaceIds().includes(face.id) ||
-        this.selectedMedia()?.id !== this.correctionReference()?.media_id
+        this.selectedMedia()?.id !== this.correctionMediaId()
       ) return;
 
       this.rememberCorrectionState();
@@ -1085,6 +1098,95 @@ export class CurationManagementComponent implements OnDestroy {
     this.message.set('Última alteração desfeita.');
   }
 
+  private async openAuditCorrection(
+    mediaId: string,
+    environment: string,
+  ): Promise<void> {
+    if (!this.canManage() || this.correctionOpen() || this.busy()) return;
+
+    const sequence = ++this.correctionSequence;
+
+    this.correctionScrollPosition = window.scrollY;
+    this.resetCorrectionState();
+    this.environmentId.set(environment);
+    this.correctionRemoveMediaLink.set(false);
+    this.correctionLoading.set(true);
+    this.correctionOpen.set(true);
+    this.error.set(null);
+    this.message.set(null);
+
+    try {
+      const item = await firstValueFrom(
+        this.http.get<MediaItem & { environment_id: string }>(
+          `/api/fotos/media/${mediaId}`,
+        ),
+      );
+
+      if (this.destroyed || sequence !== this.correctionSequence) return;
+
+      if (item.media_type !== 'image') {
+        throw new Error('A mídia selecionada não é uma fotografia.');
+      }
+
+      this.environmentId.set(item.environment_id || environment);
+
+      await this.loadPeople();
+
+      while (this.people().length < this.peopleTotal()) {
+        const previousCount = this.people().length;
+        await this.loadPeople(true);
+
+        if (this.destroyed || sequence !== this.correctionSequence) return;
+
+        if (this.people().length <= previousCount) {
+          throw new Error('Não foi possível carregar todas as pessoas.');
+        }
+      }
+
+      if (this.error()) {
+        throw new Error(this.error() || 'Falha ao carregar pessoas.');
+      }
+
+      await this.selectMedia(item);
+
+      if (this.destroyed || sequence !== this.correctionSequence) return;
+
+      if (!this.imageUrl()) {
+        throw new Error('Não foi possível carregar a fotografia.');
+      }
+
+      while (this.faces().length < this.faceTotal()) {
+        const previousCount = this.faces().length;
+        await this.loadMoreFaces();
+
+        if (this.destroyed || sequence !== this.correctionSequence) return;
+
+        if (this.faces().length <= previousCount) {
+          throw new Error('Não foi possível carregar todos os rostos.');
+        }
+      }
+
+      const pending = this.faces().find(
+        face => face.status === 'unknown' || face.status === 'suggested',
+      );
+
+      if (pending) this.selectFace(pending);
+
+      this.correctionOriginal = this.captureCorrectionState();
+
+    } catch (error) {
+      if (!this.destroyed && sequence === this.correctionSequence) {
+        this.error.set(
+          error instanceof Error ? error.message : this.errorMessage(error),
+        );
+      }
+    } finally {
+      if (!this.destroyed && sequence === this.correctionSequence) {
+        this.correctionLoading.set(false);
+      }
+    }
+  }
+
   async openReferenceCorrection(
     reference: ReferenceItem,
   ): Promise<void> {
@@ -1188,7 +1290,7 @@ export class CurationManagementComponent implements OnDestroy {
   }
 
   async removeCorrectionFace(): Promise<void> {
-    const reference = this.correctionReference();
+    const mediaId = this.correctionMediaId();
     const face = this.selectedFace();
 
     if (
@@ -1197,9 +1299,9 @@ export class CurationManagementComponent implements OnDestroy {
       this.correctionLoading() ||
       this.busy() ||
       this.drawing() ||
-      !reference ||
+      !mediaId ||
       !face ||
-      this.selectedMedia()?.id !== reference.media_id
+      this.selectedMedia()?.id !== mediaId
     ) return;
 
     this.rememberCorrectionState();
@@ -1225,7 +1327,7 @@ export class CurationManagementComponent implements OnDestroy {
       !this.canManage() ||
       this.correctionLoading() ||
       this.busy() ||
-      this.selectedMedia()?.id !== this.correctionReference()?.media_id
+      this.selectedMedia()?.id !== this.correctionMediaId()
     ) return;
 
     this.rememberCorrectionState();
@@ -1321,6 +1423,11 @@ export class CurationManagementComponent implements OnDestroy {
     this.error.set(null);
     this.message.set(null);
 
+    if (this.auditMediaId()) {
+      this.auditReviewClosed.emit(false);
+      return;
+    }
+
     requestAnimationFrame(() => {
       if (!this.destroyed) {
         window.scrollTo(0, scrollPosition);
@@ -1330,9 +1437,12 @@ export class CurationManagementComponent implements OnDestroy {
 
   async closeReferenceCorrection(): Promise<void> {
     const reference = this.correctionReference();
+    const auditMediaId = this.auditMediaId();
+    const mediaId = this.correctionMediaId();
 
     if (
-      !reference ||
+      (!reference && !auditMediaId) ||
+      !mediaId ||
       !this.correctionOpen() ||
       !this.canManage() ||
       this.correctionLoading() ||
@@ -1340,7 +1450,7 @@ export class CurationManagementComponent implements OnDestroy {
       !this.correctionOriginal ||
       this.drawing() ||
       this.draft() !== null ||
-      this.selectedMedia()?.id !== reference.media_id
+      this.selectedMedia()?.id !== mediaId
     ) return;
 
     const scrollPosition = this.correctionScrollPosition;
@@ -1387,7 +1497,7 @@ export class CurationManagementComponent implements OnDestroy {
       }));
 
     const payload = {
-      remove_media_link: this.correctionRemoveMediaLink(),
+      remove_media_link: auditMediaId ? false : this.correctionRemoveMediaLink(),
       removed_face_ids: removedFaceIds,
       identifications,
       new_faces: newFaces,
@@ -1403,7 +1513,9 @@ export class CurationManagementComponent implements OnDestroy {
     try {
       await firstValueFrom(
         this.http.post<void>(
-          `/api/fotos/curation/references/${reference.id}/photograph-correction`,
+          auditMediaId
+            ? `/api/fotos/curation/media/${auditMediaId}/audit-correction`
+            : `/api/fotos/curation/references/${reference!.id}/photograph-correction`,
           payload,
         ),
       );
@@ -1419,6 +1531,15 @@ export class CurationManagementComponent implements OnDestroy {
     }
 
     if (this.destroyed || sequence !== this.correctionSequence) return;
+
+    if (auditMediaId) {
+      await this.selectMedia(null);
+      this.resetCorrectionState();
+      this.correctionLoading.set(false);
+      this.busy.set(false);
+      this.auditReviewClosed.emit(true);
+      return;
+    }
 
     this.correctionLoading.set(true);
 

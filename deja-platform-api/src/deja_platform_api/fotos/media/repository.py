@@ -176,6 +176,20 @@ class FotosMediaRepository:
                     FotosFaceModel.status == "suggested",
                 )
             ),
+            "unidentified_faces": exists(
+                select(FotosFaceModel.id).where(
+                    FotosFaceModel.media_id == media.id,
+                    FotosFaceModel.environment_id == media.environment_id,
+                    FotosFaceModel.status == "unknown",
+                )
+            ),
+            "suggested_faces": exists(
+                select(FotosFaceModel.id).where(
+                    FotosFaceModel.media_id == media.id,
+                    FotosFaceModel.environment_id == media.environment_id,
+                    FotosFaceModel.status == "suggested",
+                )
+            ),
             "conflicting_dates": media.original_date_conflict.is_(True),
             "unverified_dates": (
                 media.original_date.is_not(None)
@@ -228,6 +242,7 @@ class FotosMediaRepository:
         result: dict[str, int] = {}
         for category in (
             "without_date", "without_time", "pending_faces",
+            "unidentified_faces", "suggested_faces",
             "conflicting_dates", "unverified_dates", "without_album",
         ):
             conditions = self.audit_conditions(category)

@@ -289,6 +289,24 @@ def reference_image(
 
 
 @router.post(
+    "/media/{media_id}/audit-correction",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def conclude_audit_correction(
+    media_id: ResourceId,
+    payload: PhotographCorrection,
+    service: CurationServiceDependency,
+    user: Manager,
+) -> None:
+    """Conclui a revisao facial diretamente pela Auditoria."""
+    service.correct_audit_photograph(
+        media_id,
+        payload,
+        user,
+    )
+
+
+@router.post(
     "/references/{reference_id}/photograph-correction",
     status_code=status.HTTP_204_NO_CONTENT,
 )

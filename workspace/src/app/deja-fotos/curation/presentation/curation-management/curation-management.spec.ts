@@ -103,6 +103,127 @@ describe('CurationManagementComponent', () => {
       internal.captureCorrectionState();
   }
 
+  function prepareAuditCorrection(): void {
+    preparePhotographCorrection();
+
+    fixture.componentRef.setInput(
+      'auditMediaId', 'media-correction'
+    );
+
+    component.correctionReference.set(null);
+    component.correctionRemoveMediaLink.set(false);
+
+    fixture.detectChanges();
+  }
+
+  it('commits audit face correction without a facial reference', async () => {
+    prepareAuditCorrection();
+
+    const closed = vi.fn();
+    component.auditReviewClosed.subscribe(closed);
+
+    component.selectFace(unknownFace);
+    component.chosenPersonId.set('person-correct');
+
+    await component.saveDrawing();
+    await component.teach();
+
+    component.selectFace(originalFace);
+    await component.removeCorrectionFace();
+
+    await drawCorrectionFace('person-new', 0.6);
+
+    http.expectNone(() => true);
+
+    const closing = component.closeReferenceCorrection();
+
+    const request = http.expectOne(
+      '/api/fotos/curation/media/media-correction/audit-correction',
+    );
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      remove_media_link: false,
+      removed_face_ids: [originalFace.id],
+      identifications: [{
+        face_id: unknownFace.id,
+        person_id: 'person-correct',
+      }],
+      new_faces: [{
+        x: 0.6, y: 0.5, width: 0.2, height: 0.2,
+        person_id: 'person-new',
+        teach: false,
+      }],
+      teach_face_ids: [unknownFace.id],
+    });
+
+    request.flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+
+    await closing;
+
+    expect(component.correctionOpen()).toBe(false);
+    expect(closed).toHaveBeenCalledWith(true);
+
+    http.expectNone(() => true);
+  });
+
+  it('cancels audit correction without writing changes', async () => {
+    prepareAuditCorrection();
+
+    const closed = vi.fn();
+    component.auditReviewClosed.subscribe(closed);
+
+    await component.removeCorrectionFace();
+    component.undoCorrection();
+
+    expect(component.faces()).toEqual(originalFaces);
+
+    await component.removeCorrectionFace();
+    await component.cancelReferenceCorrection();
+
+    expect(component.correctionOpen()).toBe(false);
+    expect(closed).toHaveBeenCalledWith(false);
+
+    http.expectNone(() => true);
+  });
+
+  it('keeps the audit editor open when saving fails', async () => {
+    prepareAuditCorrection();
+
+    const closed = vi.fn();
+    component.auditReviewClosed.subscribe(closed);
+
+    await component.removeCorrectionFace();
+
+    const closing = component.closeReferenceCorrection();
+
+    http.expectOne(
+      '/api/fotos/curation/media/media-correction/audit-correction',
+    ).flush(
+      { detail: 'Falha simulada.' },
+      { status: 500, statusText: 'Internal Server Error' },
+    );
+
+    await closing;
+
+    expect(component.correctionOpen()).toBe(true);
+    expect(component.busy()).toBe(false);
+    expect(component.error()).toBeTruthy();
+    expect(component.faces()).toEqual([
+      unknownFace, preservedFace,
+    ]);
+    expect(closed).not.toHaveBeenCalled();
+
+    component.undoCorrection();
+
+    expect(component.faces()).toEqual(originalFaces);
+
+    http.expectNone(() => true);
+  });
+
   async function drawCorrectionFace(
     personId: string,
     x: number,

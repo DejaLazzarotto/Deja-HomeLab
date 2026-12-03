@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, Input, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { CurationManagementComponent } from '../../../deja-fotos/curation/presentation/curation-management/curation-management';
 import { firstValueFrom } from 'rxjs';
 
 import { AuthenticationService } from '../../../platform/authentication/application/authentication.service';
@@ -11,7 +12,8 @@ import { WorkspaceWidgetContext } from '../../../core/workspace-sdk/runtime/work
 type AuditCategory =
   | 'without_date'
   | 'without_time'
-  | 'pending_faces'
+  | 'unidentified_faces'
+  | 'suggested_faces'
   | 'without_album';
 
 interface AuditMedia {
@@ -45,14 +47,15 @@ interface BulkResult {
 const categories: readonly { id: AuditCategory; label: string }[] = [
   { id: 'without_date', label: 'Sem data' },
   { id: 'without_time', label: 'Sem horário' },
-  { id: 'pending_faces', label: 'Faces pendentes' },
+  { id: 'unidentified_faces', label: 'Não identificados' },
+  { id: 'suggested_faces', label: 'Em sugestão' },
   { id: 'without_album', label: 'Sem álbum' },
 ];
 
 @Component({
   selector: 'deja-workspace-audit-management-widget',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, CurationManagementComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="audit">
@@ -82,7 +85,7 @@ const categories: readonly { id: AuditCategory; label: string }[] = [
               [disabled]="busy() || !selectedIds().size" (click)="toggleEditor('date')">Corrigir data</button>
             <button type="button" [class.active-command]="editor() === 'album'"
               [disabled]="busy() || !selectedIds().size" (click)="toggleEditor('album')">Mover para álbum</button>
-            @if (selectedCategory() === 'pending_faces') {
+            @if (selectedCategory() === 'unidentified_faces' || selectedCategory() === 'suggested_faces') {
               <button type="button" (click)="reopenCuration()" [disabled]="busy() || !selectedIds().size">Enviar à Curadoria</button>
             }
             <button type="button" class="clear-command" (click)="clearSelection()"
@@ -156,6 +159,15 @@ const categories: readonly { id: AuditCategory; label: string }[] = [
                   </div>
                 }
                 @if (canManage) {
+                  @if (selectedCategory() === 'unidentified_faces' ||
+                       selectedCategory() === 'suggested_faces') {
+                    <button type="button"
+                      class="media-card__review"
+                      [disabled]="busy() || deletingId() !== null || reviewMediaId() !== null"
+                      (click)="openFaceReview(item.id)">
+                      Corrigir rostos
+                    </button>
+                  }
                   <button type="button" class="media-card__delete" [disabled]="deletingId() !== null || busy()"
                     (click)="deleteMedia(item)" [attr.aria-label]="'Excluir ' + item.original_name">
                     {{ deletingId() === item.id ? 'Excluindo...' : 'Excluir mídia' }}
@@ -172,6 +184,15 @@ const categories: readonly { id: AuditCategory; label: string }[] = [
         </footer>
       }
     </section>
+
+    @if (reviewMediaId(); as mediaId) {
+      <deja-curation-management
+        [auditMediaId]="mediaId"
+        [defaultEnvironmentId]="environmentId()"
+        [canManage]="canManage"
+        (auditReviewClosed)="closeFaceReview($event)">
+      </deja-curation-management>
+    }
   `,
   styles: [`
     :host { display:block; min-width:0; }
@@ -222,6 +243,12 @@ const categories: readonly { id: AuditCategory; label: string }[] = [
     .media-card dd { min-width:0; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; }
     .media-card dd.missing { color:#ef4444; }
     .badges { display:flex; flex-wrap:wrap; gap:.35rem; }
+    .media-card__review {
+      display:block;
+      width:100%;
+      color:var(--workspace-color-primary,#2563eb);
+      border-color:var(--workspace-color-primary,#2563eb);
+    }
     .media-card__delete { display:block; width:100%; margin-top:.3rem; padding:0; border:0; color:var(--workspace-color-danger,#ef4444); background:transparent; font-size:.82rem; font-weight:700; text-align:center; }
     .error { color:#b91c1c; }
     @media (max-width:72rem) { .audit-actions { grid-template-columns:1fr; } }
@@ -248,6 +275,7 @@ export class WorkspaceAuditManagementWidgetComponent implements OnInit, OnDestro
   readonly loading = signal(false);
   readonly busy = signal(false);
   readonly deletingId = signal<string | null>(null);
+  readonly reviewMediaId = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
   readonly page = signal(1);
@@ -262,6 +290,24 @@ export class WorkspaceAuditManagementWidgetComponent implements OnInit, OnDestro
   allVisibleSelected(): boolean {
     return this.media().length > 0 && this.media().every(item => this.selectedIds().has(item.id));
   }
+  openFaceReview(mediaId: string): void {
+    if (!this.canManage || this.busy() || this.deletingId() ||
+        this.reviewMediaId()) return;
+
+    this.reviewMediaId.set(mediaId);
+  }
+
+  async closeFaceReview(saved: boolean): Promise<void> {
+    this.reviewMediaId.set(null);
+
+    if (saved) {
+      await this.refresh();
+      if (!this.destroyed) {
+        this.notice.set('Revisão facial concluída com sucesso.');
+      }
+    }
+  }
+
   private async initialize(): Promise<void> {
     await this.refresh();
   }

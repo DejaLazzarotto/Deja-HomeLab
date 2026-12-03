@@ -500,3 +500,313 @@ def test_audit_verify_date_clears_unverified_category(
     )
     assert after.status_code == 200
     assert after.json()["unverified_dates"] == 0
+
+
+def test_audit_separates_unidentified_and_suggested_faces(
+    client, media_context, test_session_factory,
+):
+    org_id, tenant_id, environment_id, album_id, headers = media_context
+
+    groups = {
+        "unknown": ["unknown", "unknown"],
+        "suggested": ["suggested"],
+        "mixed": ["unknown", "suggested"],
+        "confirmed": ["confirmed"],
+    }
+    ids = {}
+
+    for index, (group, statuses) in enumerate(groups.items()):
+        uploaded = upload_image(
+            client,
+            environment_id=environment_id,
+            album_id=album_id,
+            headers=headers,
+            file_name=f"audit-{group}.jpg",
+            content=create_test_jpeg(width=40 + index, height=30),
+        )
+        assert uploaded.status_code == 201, uploaded.text
+
+        media_id = uploaded.json()["id"]
+        ids[group] = media_id
+
+        assert client.post(
+            f"{MEDIA_URL}/{media_id}/process", headers=headers
+        ).status_code == 200
+
+        mark_audit_ready(test_session_factory, media_id)
+
+        with test_session_factory() as session:
+            for position, status in enumerate(statuses):
+                session.add(FotosFaceModel(
+                    id=str(uuid4()),
+                    media_id=media_id,
+                    organization_id=org_id,
+                    tenant_id=tenant_id,
+                    environment_id=environment_id,
+                    x=0.1 + position * 0.4,
+                    y=0.1,
+                    width=0.25,
+                    height=0.3,
+                    origin="detected",
+                    status=status,
+                ))
+            session.commit()
+
+    params = {"environment_id": environment_id}
+
+    summary = client.get(
+        f"{MEDIA_URL}/audit/summary",
+        params=params,
+        headers=headers,
+    )
+    assert summary.status_code == 200, summary.text
+    assert summary.json()["unidentified_faces"] == 2
+    assert summary.json()["suggested_faces"] == 2
+    assert summary.json()["pending_faces"] == 2
+
+    expected = {
+        "unidentified_faces": {ids["unknown"], ids["mixed"]},
+        "suggested_faces": {ids["suggested"], ids["mixed"]},
+    }
+
+    for category, expected_ids in expected.items():
+        response = client.get(
+            f"{MEDIA_URL}/audit/media",
+            params={**params, "category": category},
+            headers=headers,
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["total"] == 2
+        assert {
+            item["id"] for item in response.json()["items"]
+        } == expected_ids
+        assert all(
+            item["album_id"] == album_id
+            for item in response.json()["items"]
+        )
+
+
+def test_audit_removes_pending_faces_without_removing_photograph(
+    client, media_context, test_session_factory,
+):
+    from deja_platform_api.fotos.media.models import FotosMediaModel
+
+    org_id, tenant_id, environment_id, album_id, headers = media_context
+
+    uploaded = upload_image(
+        client,
+        environment_id=environment_id,
+        album_id=album_id,
+        headers=headers,
+        file_name="audit-face-review.jpg",
+        content=create_test_jpeg(width=80, height=60),
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    media_id = uploaded.json()["id"]
+
+    assert client.post(
+        f"{MEDIA_URL}/{media_id}/process", headers=headers
+    ).status_code == 200
+
+    mark_audit_ready(test_session_factory, media_id)
+    face_ids = []
+
+    with test_session_factory() as session:
+        for index, face_status in enumerate(("unknown", "suggested", "unknown")):
+            face_id = str(uuid4())
+            face_ids.append(face_id)
+
+            session.add(FotosFaceModel(
+                id=face_id,
+                media_id=media_id,
+                organization_id=org_id,
+                tenant_id=tenant_id,
+                environment_id=environment_id,
+                x=0.1 + index * 0.25,
+                y=0.1,
+                width=0.2,
+                height=0.3,
+                origin="detected",
+                status=face_status,
+            ))
+
+        session.commit()
+
+    url = f"/api/fotos/curation/media/{media_id}/audit-correction"
+
+    invalid = client.post(
+        url,
+        headers=headers,
+        json={"removed_face_ids": [face_ids[0], str(uuid4())]},
+    )
+    assert invalid.status_code == 409, invalid.text
+
+    with test_session_factory() as session:
+        assert all(
+            session.get(FotosFaceModel, face_id) is not None
+            for face_id in face_ids
+        )
+
+    result = client.post(
+        url,
+        headers=headers,
+        json={"removed_face_ids": face_ids[:2]},
+    )
+    assert result.status_code == 204, result.text
+
+    with test_session_factory() as session:
+        assert session.get(FotosFaceModel, face_ids[0]) is None
+        assert session.get(FotosFaceModel, face_ids[1]) is None
+        assert session.get(FotosFaceModel, face_ids[2]) is not None
+
+        media = session.get(FotosMediaModel, media_id)
+        assert media is not None
+        assert media.album_id == album_id
+        assert media.curation_completed is True
+        assert media.audit_returned_to_curation is False
+        assert media.deleted_at is None
+
+    summary = client.get(
+        f"{MEDIA_URL}/audit/summary",
+        params={"environment_id": environment_id},
+        headers=headers,
+    )
+    assert summary.status_code == 200, summary.text
+    assert summary.json()["unidentified_faces"] == 1
+    assert summary.json()["suggested_faces"] == 0
+
+    result = client.post(
+        url,
+        headers=headers,
+        json={"removed_face_ids": [face_ids[2]]},
+    )
+    assert result.status_code == 204, result.text
+
+    summary = client.get(
+        f"{MEDIA_URL}/audit/summary",
+        params={"environment_id": environment_id},
+        headers=headers,
+    )
+    assert summary.status_code == 200
+    assert summary.json()["unidentified_faces"] == 0
+    assert summary.json()["suggested_faces"] == 0
+
+    assert client.get(
+        f"{MEDIA_URL}/{media_id}/preview", headers=headers
+    ).status_code == 200
+
+
+def test_audit_confirms_suggestions_and_identifies_unknown_faces(
+    client, media_context, test_session_factory,
+):
+    from tests.fotos.curation.test_curation_api import create_person
+    from deja_platform_api.fotos.media.models import FotosMediaModel
+
+    org_id, tenant_id, environment_id, album_id, headers = media_context
+
+    person_a = create_person(
+        client, environment_id, headers, name="Pessoa sugerida"
+    )
+    person_b = create_person(
+        client, environment_id, headers, name="Pessoa identificada"
+    )
+
+    uploaded = upload_image(
+        client,
+        environment_id=environment_id,
+        album_id=album_id,
+        headers=headers,
+        file_name="audit-confirm-faces.jpg",
+        content=create_test_jpeg(width=120, height=100),
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    media_id = uploaded.json()["id"]
+
+    assert client.post(
+        f"{MEDIA_URL}/{media_id}/process", headers=headers
+    ).status_code == 200
+
+    mark_audit_ready(test_session_factory, media_id)
+
+    suggested_id = str(uuid4())
+    unknown_id = str(uuid4())
+    wrong_suggestion_id = str(uuid4())
+
+    with test_session_factory() as session:
+        for index, (face_id, status, person_id) in enumerate((
+            (suggested_id, "suggested", person_a["id"]),
+            (unknown_id, "unknown", None),
+            (wrong_suggestion_id, "suggested", person_a["id"]),
+        )):
+            session.add(FotosFaceModel(
+                id=face_id,
+                media_id=media_id,
+                organization_id=org_id,
+                tenant_id=tenant_id,
+                environment_id=environment_id,
+                x=0.05 + index * 0.3,
+                y=0.1,
+                width=0.25,
+                height=0.4,
+                origin="detected",
+                status=status,
+                person_id=person_id,
+            ))
+
+        session.commit()
+
+    before = client.get(
+        f"{MEDIA_URL}/{media_id}/preview", headers=headers
+    )
+    assert before.status_code == 200
+
+    response = client.post(
+        f"/api/fotos/curation/media/{media_id}/audit-correction",
+        headers=headers,
+        json={
+            "identifications": [
+                {"face_id": suggested_id, "person_id": person_a["id"]},
+                {"face_id": unknown_id, "person_id": person_b["id"]},
+                {"face_id": wrong_suggestion_id, "person_id": person_b["id"]},
+            ]
+        },
+    )
+    assert response.status_code == 204, response.text
+
+    with test_session_factory() as session:
+        for face_id, person_id in (
+            (suggested_id, person_a["id"]),
+            (unknown_id, person_b["id"]),
+            (wrong_suggestion_id, person_b["id"]),
+        ):
+            face = session.get(FotosFaceModel, face_id)
+            assert face.status == "confirmed"
+            assert face.person_id == person_id
+
+        media = session.get(FotosMediaModel, media_id)
+        assert media.album_id == album_id
+        assert media.curation_completed is True
+
+    for person in (person_a, person_b):
+        linked = client.get(
+            f"/api/fotos/people/{person['id']}/media",
+            headers=headers,
+        )
+        assert linked.status_code == 200, linked.text
+        assert linked.json()["total"] == 1
+
+    summary = client.get(
+        f"{MEDIA_URL}/audit/summary",
+        params={"environment_id": environment_id},
+        headers=headers,
+    )
+    assert summary.status_code == 200
+    assert summary.json()["unidentified_faces"] == 0
+    assert summary.json()["suggested_faces"] == 0
+
+    after = client.get(
+        f"{MEDIA_URL}/{media_id}/preview", headers=headers
+    )
+    assert after.status_code == 200
+    assert after.content == before.content
+

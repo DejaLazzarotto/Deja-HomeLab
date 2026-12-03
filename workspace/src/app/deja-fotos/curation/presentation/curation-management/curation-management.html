@@ -1,4 +1,5 @@
 <section class="curation-management">
+@if (!auditMediaId()) {
   <header class="curation-management__header">
     <div>
       <h1>Curadoria</h1>
@@ -466,15 +467,21 @@
     }
   }
 
+}
+
   @if (correctionOpen()) {
     <div class="correction-overlay">
       <section class="correction-dialog"
         role="dialog"
         aria-modal="true"
-        aria-label="Correcao de referencia facial">
+        [attr.aria-label]="auditMediaId() ? 'Revisão facial pela Auditoria' : 'Correção de referência facial'">
 
         <header class="correction-header">
-          @if (correctionReference(); as reference) {
+          @if (auditMediaId()) {
+            <div class="correction-person">
+              <strong>Revisão facial</strong>
+            </div>
+          } @else if (correctionReference(); as reference) {
             <div class="correction-person">
               Referência selecionada:
               <strong>{{ personName(reference.person_id) }}</strong>
@@ -546,6 +553,16 @@
               }
             </select>
 
+            @if (auditMediaId()) {
+            <button type="button"
+              [disabled]="busy() || correctionLoading() ||
+                (drawing() ? !draft() : !selectedFace())"
+              (click)="creatingPerson.set(!creatingPerson()); newPersonName.set('')">
+              {{ creatingPerson() ? 'Cancelar' : 'Cadastrar' }}
+            </button>
+            }
+
+
             <button type="button"
               [disabled]="busy() || correctionLoading() ||
                 !chosenPersonId() ||
@@ -555,10 +572,38 @@
                     (selectedFace()?.person_id === chosenPersonId() &&
                      selectedFace()?.status === 'confirmed'))"
               (click)="saveDrawing()">
-              Salvar
+              {{ auditMediaId() && !drawing() &&
+                   selectedFace()?.status === 'suggested' &&
+                   selectedFace()?.person_id === chosenPersonId()
+                   ? 'Confirmar sugestão' : 'Salvar' }}
             </button>
           </div>
         </div>
+
+        @if (auditMediaId() && creatingPerson()) {
+          <div class="correction-person-registration">
+            @if (creatingPerson()) {
+              <form class="person-create"
+                (submit)="$event.preventDefault(); createPerson()">
+                <label>Nome da nova pessoa
+                  <input type="text"
+                    maxlength="150"
+                    autocomplete="off"
+                    required
+                    [ngModel]="newPersonName()"
+                    (ngModelChange)="newPersonName.set($event)"
+                    name="auditNewPersonName"
+                    [disabled]="busy()" />
+                </label>
+
+                <button type="submit"
+                  [disabled]="busy() || !newPersonName().trim()">
+                  Salvar pessoa
+                </button>
+              </form>
+            }
+          </div>
+        }
 
         <div class="correction-feedback" aria-live="polite">
           @if (error(); as correctionError) {
@@ -575,6 +620,7 @@
         </div>
 
         <footer class="correction-footer">
+          @if (!auditMediaId()) {
           <label class="correction-link-option">
             <input type="checkbox"
               [ngModel]="correctionRemoveMediaLink()"
@@ -582,6 +628,7 @@
               [disabled]="busy() || correctionLoading()" />
             Remover vínculo com essa pessoa
           </label>
+          }
 
           <div class="correction-footer-actions">
             <button type="button"
