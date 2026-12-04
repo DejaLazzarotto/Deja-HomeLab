@@ -13,6 +13,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { firstValueFrom } from 'rxjs';
 
+import { AccessMonitoringService } from '../../../core/access-monitoring/access-monitoring.service';
 import { FavoritesService } from '../../../core/favorites/favorites.service';
 
 interface MediaResponse {
@@ -49,6 +50,8 @@ export class FavoriteMediaViewerPageComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
 
   private readonly favoritesService = inject(FavoritesService);
+
+  private readonly accessMonitoring = inject(AccessMonitoringService);
 
   private objectUrl: string | null = null;
 
@@ -104,6 +107,17 @@ export class FavoriteMediaViewerPageComponent implements OnInit, OnDestroy {
       this.error.set('Não foi possível carregar a mídia.');
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  recordVideoPlayback(): void {
+    const media = this.media();
+
+    if (
+      media?.media_type === 'video' &&
+      this.mediaId() === media.id
+    ) {
+      this.accessMonitoring.record('video_play', media.id);
     }
   }
 
@@ -345,6 +359,13 @@ export class FavoriteMediaViewerPageComponent implements OnInit, OnDestroy {
     void this.refreshFavorite(media.id);
 
     await this.loadMediaBlob(media);
+
+    if (
+      media.media_type === 'image' &&
+      this.mediaId() === media.id
+    ) {
+      this.accessMonitoring.record('photo_view', media.id);
+    }
   }
 
   private async loadMediaBlob(

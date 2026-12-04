@@ -38,6 +38,8 @@ interface PersonPreview extends PersonResponse {
   readonly avatarUrl: string | null;
 }
 
+import { AccessMonitoringService } from '../../../core/access-monitoring/access-monitoring.service';
+
 @Component({
   selector: 'app-explore-page',
   standalone: true,
@@ -94,8 +96,11 @@ implements OnInit, OnDestroy {
     this.profileMenuOpen.set(false);
   }
 
+  private readonly accessMonitoring = inject(AccessMonitoringService);
+
   logout(): void {
     this.closeProfileMenu();
+    this.accessMonitoring.record('logout');
     this.authentication.logout();
 
     void this.router.navigateByUrl('/login');

@@ -15,6 +15,8 @@ import {
 
 import { firstValueFrom } from 'rxjs';
 
+import { AccessMonitoringService } from '../../../core/access-monitoring/access-monitoring.service';
+
 interface AlbumResponse {
   readonly id: string;
   readonly name: string;
@@ -44,6 +46,8 @@ export class AlbumYearsPageComponent
   implements OnInit {
 
   private readonly http = inject(HttpClient);
+
+  private readonly accessMonitoring = inject(AccessMonitoringService);
 
   private readonly route = inject(ActivatedRoute);
 
@@ -89,6 +93,8 @@ export class AlbumYearsPageComponent
       ]);
 
       this.albumName.set(album.name);
+
+      this.accessMonitoring.record('album_view', album.id);
 
       const totalsByYear = new Map<number, number>();
 

@@ -18,6 +18,8 @@ import {
   firstValueFrom,
 } from 'rxjs';
 
+import { AccessMonitoringService } from '../../../core/access-monitoring/access-monitoring.service';
+
 interface MediaPeriodResponse {
   year: number;
   month: number;
@@ -42,6 +44,9 @@ export class DatesPageComponent
   private readonly http =
     inject(HttpClient);
 
+  private readonly accessMonitoring =
+    inject(AccessMonitoringService);
+
   private readonly router =
     inject(Router);
 
@@ -64,6 +69,8 @@ export class DatesPageComponent
             '/api/fotos/media/periods',
           ),
         );
+
+      this.accessMonitoring.record('dates_view');
 
       const totalsByYear =
         new Map<number, number>();

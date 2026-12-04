@@ -50,7 +50,7 @@
         @if (media()?.media_type === 'image') {
           <img appPinchZoom class="viewer-image" [src]="mediaUrl()" [alt]="media()?.original_name ?? 'Foto'" />
         } @else {
-          <video class="viewer-video" [src]="mediaUrl()" controls playsinline preload="metadata">
+          <video class="viewer-video" [src]="mediaUrl()" controls playsinline preload="metadata" (play)="recordVideoPlayback()">
             Seu navegador não suporta reprodução de vídeo.
           </video>
         }

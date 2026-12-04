@@ -76,12 +76,14 @@ interface CorrectionSnapshot {
   readonly removeMediaLink: boolean;
 }
 
-type CurationTab = 'recognition' | 'people' | 'avatars';
+import { AccessMonitoringComponent } from '../access-monitoring/access-monitoring';
+
+type CurationTab = 'recognition' | 'people' | 'avatars' | 'accesses';
 
 @Component({
   selector: 'deja-curation-management',
   standalone: true,
-  imports: [FormsModule, NgTemplateOutlet],
+  imports: [FormsModule, NgTemplateOutlet, AccessMonitoringComponent],
   templateUrl: './curation-management.html',
   styleUrl: './curation-management.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -240,8 +242,11 @@ export class CurationManagementComponent implements OnDestroy {
   }
 
   selectTab(tab: CurationTab): void {
+    if (tab === 'accesses' && (!this.canManage() || this.auditMediaId())) {
+      return;
+    }
     this.activeTab.set(tab);
-    sessionStorage.setItem('deja-fotos-curation-active-tab', tab);
+    if (tab !== 'accesses') sessionStorage.setItem('deja-fotos-curation-active-tab', tab);
     if (tab === 'people') void this.loadReferences();
     if (tab === 'avatars') void this.loadAvatarUrls();
   }

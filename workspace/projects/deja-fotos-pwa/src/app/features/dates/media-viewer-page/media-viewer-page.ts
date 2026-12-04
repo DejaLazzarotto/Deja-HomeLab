@@ -14,6 +14,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { firstValueFrom } from 'rxjs';
 
+import { AccessMonitoringService } from '../../../core/access-monitoring/access-monitoring.service';
 import { FavoritesService } from '../../../core/favorites/favorites.service';
 import { PinchZoomDirective } from '../../../shared/directives/pinch-zoom.directive';
 
@@ -48,6 +49,8 @@ export class MediaViewerPageComponent implements OnInit, OnDestroy {
   private readonly http = inject(HttpClient);
 
   private readonly favoritesService = inject(FavoritesService);
+
+  private readonly accessMonitoring = inject(AccessMonitoringService);
 
   private readonly pinchZoom = viewChild(PinchZoomDirective);
 
@@ -141,6 +144,17 @@ export class MediaViewerPageComponent implements OnInit, OnDestroy {
       );
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  recordVideoPlayback(): void {
+    const media = this.media();
+
+    if (
+      media?.media_type === 'video' &&
+      this.mediaId() === media.id
+    ) {
+      this.accessMonitoring.record('video_play', media.id);
     }
   }
 
@@ -516,6 +530,13 @@ export class MediaViewerPageComponent implements OnInit, OnDestroy {
     void this.refreshFavorite(media.id);
 
     await this.loadMediaBlob(media);
+
+    if (
+      media.media_type === 'image' &&
+      this.mediaId() === media.id
+    ) {
+      this.accessMonitoring.record('photo_view', media.id);
+    }
   }
 
   private async loadMediaBlob(

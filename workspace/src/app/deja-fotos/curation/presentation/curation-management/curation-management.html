@@ -7,12 +7,15 @@
     </div>
   </header>
 
+  @if (activeTab() !== 'accesses') {
   <section class="summary-grid" aria-label="Resumo da curadoria">
     <article class="summary-card"><strong>{{ summary().pending }}</strong><span>Sugestões pendentes</span></article>
     <article class="summary-card"><strong>{{ peopleTotal() }}</strong><span>Pessoas cadastradas</span></article>
     <article class="summary-card"><strong>{{ summary().unknown }}</strong><span>Sem identificação</span></article>
     <article class="summary-card"><strong>{{ mediaTotal() }}</strong><span>Mídias no filtro</span></article>
   </section>
+
+  }
 
   <section class="curation-filters" aria-label="Filtros da curadoria">
     @if (canSelectEnvironment()) {
@@ -24,6 +27,7 @@
         </select>
       </label>
     }
+    @if (activeTab() !== 'accesses') {
     <label>Estado da curadoria
       <select [ngModel]="completionFilter()" (ngModelChange)="completionFilter.set($event); applyFilters(1)">
         <option value="pending">Pendentes</option>
@@ -67,14 +71,18 @@
       </select>
     </label>
     <button type="button" class="primary-button" (click)="applyFilters()">Aplicar filtros</button>
+    }
   </section>
+  @if (activeTab() !== 'accesses') {
   @if (people().length < peopleTotal()) {
     <button type="button" class="text-button" (click)="loadPeople(true)">Carregar mais pessoas</button>
   }
   @if (error()) { <p class="notice notice--error" role="alert">{{ error() }}</p> }
   @if (message()) { <p class="notice" role="status">{{ message() }}</p> }
 
-  @if (selectedMedia()?.media_type !== 'video') {
+  }
+
+  @if (selectedMedia()?.media_type !== 'video' || canManage()) {
   <nav class="curation-tabs" aria-label="Áreas da curadoria">
     <button type="button" [class.active]="activeTab() === 'recognition'"
       (click)="selectTab('recognition')">Reconhecimento facial</button>
@@ -82,10 +90,22 @@
       (click)="selectTab('people')">Pessoas e referências</button>
     <button type="button" [class.active]="activeTab() === 'avatars'"
       (click)="selectTab('avatars')">Avatares</button>
+    @if (canManage()) {
+      <button type="button"
+        [class.active]="activeTab() === 'accesses'"
+        (click)="selectTab('accesses')">Acessos</button>
+    }
   </nav>
   }
 
   @switch (activeTab()) {
+    @case ('accesses') {
+      @if (canManage() && !auditMediaId()) {
+        <app-access-monitoring
+          [environmentId]="environmentId() || defaultEnvironmentId() || ''"
+        />
+      }
+    }
     @case ('recognition') {
       <section class="recognition-grid" aria-label="Revisão de reconhecimento facial">
         <article class="review-panel">

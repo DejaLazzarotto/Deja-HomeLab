@@ -35,6 +35,7 @@ interface MediaListResponse {
   total_pages: number;
 }
 
+import { AccessMonitoringService } from '../../../core/access-monitoring/access-monitoring.service';
 import { FavoritesService } from '../../../core/favorites/favorites.service';
 
 const PAGE_SIZE = 30;
@@ -60,6 +61,8 @@ export class VideoViewerPageComponent
     inject(Router);
 
   private readonly favoritesService = inject(FavoritesService);
+
+  private readonly accessMonitoring = inject(AccessMonitoringService);
 
   private objectUrl:
     string | null = null;
@@ -153,6 +156,17 @@ export class VideoViewerPageComponent
       );
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  recordVideoPlayback(): void {
+    const media = this.media();
+
+    if (
+      media?.media_type === 'video' &&
+      this.mediaId() === media.id
+    ) {
+      this.accessMonitoring.record('video_play', media.id);
     }
   }
 

@@ -12,6 +12,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
+import { AccessMonitoringService } from '../../../core/access-monitoring/access-monitoring.service';
+
 interface PersonResponse {
   id: string;
   name: string;
@@ -84,6 +86,8 @@ const MONTH_NAMES = [
 })
 export class PersonMediaPageComponent implements OnInit, OnDestroy {
   private readonly http = inject(HttpClient);
+
+  private readonly accessMonitoring = inject(AccessMonitoringService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -146,6 +150,8 @@ export class PersonMediaPageComponent implements OnInit, OnDestroy {
 
       this.periods.set(periods);
       this.prepareYears(periods);
+
+      this.accessMonitoring.record('person_view', person.id);
       await this.restoreSelection();
     } catch {
       if (!this.destroyed) {

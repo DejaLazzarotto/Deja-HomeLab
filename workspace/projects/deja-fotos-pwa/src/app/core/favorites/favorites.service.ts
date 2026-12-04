@@ -3,6 +3,8 @@ import { Injectable, inject } from '@angular/core';
 
 import { firstValueFrom } from 'rxjs';
 
+import { AccessMonitoringService } from '../access-monitoring/access-monitoring.service';
+
 export interface FavoriteStatusResponse {
   media_id: string;
   is_favorite: boolean;
@@ -13,6 +15,8 @@ export interface FavoriteStatusResponse {
 })
 export class FavoritesService {
   private readonly http = inject(HttpClient);
+
+  private readonly accessMonitoring = inject(AccessMonitoringService);
 
   async isFavorite(mediaId: string): Promise<boolean> {
     const response = await firstValueFrom(
@@ -31,6 +35,8 @@ export class FavoritesService {
         {},
       ),
     );
+
+    this.accessMonitoring.record('favorite_add', mediaId);
   }
 
   async remove(mediaId: string): Promise<void> {
@@ -39,5 +45,7 @@ export class FavoritesService {
         `/api/fotos/favorites/${encodeURIComponent(mediaId)}`,
       ),
     );
+
+    this.accessMonitoring.record('favorite_remove', mediaId);
   }
 }

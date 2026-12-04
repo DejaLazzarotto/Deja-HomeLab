@@ -67,7 +67,7 @@
           [src]="mediaUrl()"
           controls
           playsinline
-          preload="metadata"
+          preload="metadata" (play)="recordVideoPlayback()"
         >
           Seu navegador não suporta reprodução de vídeo.
         </video>

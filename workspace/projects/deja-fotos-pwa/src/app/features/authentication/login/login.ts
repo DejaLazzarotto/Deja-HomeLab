@@ -25,6 +25,10 @@ import {
   AuthenticationService,
 } from '../../../core/authentication/authentication.service';
 
+import {
+  AccessMonitoringService,
+} from '../../../core/access-monitoring/access-monitoring.service';
+
 @Component({
   selector: 'app-login',
   standalone: true,
@@ -43,6 +47,9 @@ export class LoginComponent {
 
   private readonly authentication =
     inject(AuthenticationService);
+
+  private readonly accessMonitoring =
+    inject(AccessMonitoringService);
 
   private readonly router =
     inject(Router);
@@ -151,6 +158,8 @@ export class LoginComponent {
           } catch {
             // O login continua normalmente se o armazenamento falhar.
           }
+
+          this.accessMonitoring.record('login');
 
           void this.router.navigateByUrl(
             '/explore',

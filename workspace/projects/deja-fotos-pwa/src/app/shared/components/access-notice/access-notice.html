@@ -1,0 +1,85 @@
+@if (visible()) {
+  <div class="access-notice-backdrop">
+    <section
+      class="access-notice"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="access-notice-title"
+    >
+      <div class="access-notice-brand">
+        VIVARO
+      </div>
+
+      <p class="access-notice-tagline">
+        Momentos que permanecem.
+      </p>
+
+      <h2 id="access-notice-title">
+        Transparência e privacidade
+      </h2>
+
+      <p>
+        O VIVARO é um espaço privado, criado para preservar
+        e compartilhar nossas memórias em família.
+      </p>
+
+      <p>
+        Para auxiliar na administração, na segurança e na
+        avaliação da utilização do álbum, o VIVARO registra
+        automaticamente as seguintes atividades:
+      </p>
+
+      <ul>
+        <li>Aberturas do aplicativo, entradas e saídas.</li>
+        <li>Visualizações de fotos, álbuns e pessoas.</li>
+        <li>Reprodução de vídeos.</li>
+        <li>Navegação por datas e atividades de favoritos.</li>
+      </ul>
+
+      <p>
+        Essas informações ficam disponíveis exclusivamente
+        aos administradores autorizados e possuem retenção
+        de 30 dias.
+      </p>
+
+      <p>
+        Esse monitoramento não acessa seus arquivos pessoais,
+        contatos, localização ou outros aplicativos do celular.
+      </p>
+
+      <p class="access-notice-highlight">
+        Este aviso é informativo. O registro de atividades
+        é automático e não exige nenhuma configuração
+        por parte do usuário.
+      </p>
+
+      @if (storageError()) {
+        <p class="access-notice-error" role="alert">
+          Não foi possível salvar a confirmação de leitura.
+          Você pode fechar este aviso e continuar utilizando
+          o aplicativo normalmente.
+        </p>
+      }
+
+      <div class="access-notice-actions">
+        @if (storageError()) {
+          <button
+            type="button"
+            class="access-notice-primary"
+            (click)="dismiss()"
+          >
+            Fechar
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="access-notice-primary"
+            (click)="acknowledge()"
+          >
+            Entendi
+          </button>
+        }
+      </div>
+    </section>
+  </div>
+}

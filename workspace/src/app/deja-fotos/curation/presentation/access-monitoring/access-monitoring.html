@@ -1,0 +1,594 @@
+<section class="access-monitoring">
+
+  <header class="monitoring-header">
+    <div class="header-copy">
+      <span class="eyebrow">VIVARO · MONITORAMENTO</span>
+      <h2>Monitoramento de acessos</h2>
+      <p>
+        Acompanhe a utilização do aplicativo e as atividades
+        registradas pelos usuários.
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <label class="filter-field">
+        <span>Período</span>
+        <select
+          [ngModel]="days()"
+          (ngModelChange)="changePeriod($event)"
+        >
+          <option [ngValue]="7">Últimos 7 dias</option>
+          <option [ngValue]="15">Últimos 15 dias</option>
+          <option [ngValue]="30">Últimos 30 dias</option>
+        </select>
+      </label>
+
+      <button
+        class="refresh-button"
+        type="button"
+        [disabled]="summaryLoading() || historyLoading()"
+        (click)="refresh()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 11a8 8 0 1 0-2.3 6" />
+          <path d="M20 4v7h-7" />
+        </svg>
+
+        Atualizar
+      </button>
+    </div>
+  </header>
+
+  @if (lastUpdated(); as updated) {
+    <div class="last-updated">
+      Última atualização:
+      {{ updated | date:'dd/MM/yyyy HH:mm:ss':'-0300' }}
+      · Horário de Brasília
+    </div>
+  }
+
+  @if (summaryError(); as error) {
+    <div class="monitoring-error" role="alert">
+      {{ error }}
+    </div>
+  }
+
+  @if (summaryLoading() && !summary()) {
+    <div class="monitoring-loading" role="status">
+      Carregando indicadores de utilização...
+    </div>
+  }
+
+  @if (summary(); as data) {
+
+    <section class="indicator-grid" aria-label="Indicadores gerais">
+
+      @for (item of indicators(); track item.label) {
+        <article
+          class="indicator-card"
+          [attr.data-color]="item.color"
+        >
+          <div class="indicator-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              @switch (item.icon) {
+                @case ('users') {
+                  <circle cx="9" cy="8" r="3" />
+                  <circle cx="17" cy="9" r="2.5" />
+                  <path d="M3 20v-2a6 6 0 0 1 12 0v2" />
+                  <path d="M16 14a5 5 0 0 1 5 5" />
+                }
+                @case ('activity') {
+                  <path d="M2 12h5l3-8 4 16 3-8h5" />
+                }
+                @case ('smartphone') {
+                  <rect x="6" y="2" width="12" height="20" rx="3" />
+                  <path d="M11 18h2" />
+                }
+                @case ('image') {
+                  <rect x="3" y="3" width="18" height="18" rx="3" />
+                  <circle cx="8" cy="8" r="2" />
+                  <path d="m3 17 6-6 4 4 3-3 5 5" />
+                }
+                @case ('video') {
+                  <rect x="3" y="4" width="18" height="16" rx="3" />
+                  <path d="m10 8 6 4-6 4Z" />
+                }
+                @case ('folder') {
+                  <path d="M3 7V5h7l3 3h8v12H3Z" />
+                }
+                @case ('person') {
+                  <circle cx="12" cy="7" r="4" />
+                  <path d="M4 21v-3a8 8 0 0 1 16 0v3" />
+                }
+                @default {
+                  <path d="M3 3v18h18" />
+                  <path d="M8 16v-5M13 16V6M18 16V9" />
+                }
+              }
+            </svg>
+          </div>
+
+          <strong class="indicator-value">
+            {{ item.value | number:'1.0-0' }}
+          </strong>
+
+          <span class="indicator-label">
+            {{ item.label }}
+          </span>
+        </article>
+      }
+
+    </section>
+
+    <section class="chart-card daily-chart-card">
+
+      <header class="section-heading">
+        <div>
+          <h3>Atividade diária</h3>
+          <p>Quantidade de eventos registrados por dia.</p>
+        </div>
+
+        <span class="chart-key">
+          <i class="daily-key"></i>
+          Atividades
+        </span>
+      </header>
+
+      @if (dailyActivity().length > 0) {
+        <div class="daily-chart">
+
+          <div class="chart-axis">
+            <span>{{ maxDailyActivity() | number:'1.0-0' }}</span>
+            <span>{{ maxDailyActivity() * 0.75 | number:'1.0-0' }}</span>
+            <span>{{ maxDailyActivity() * 0.50 | number:'1.0-0' }}</span>
+            <span>{{ maxDailyActivity() * 0.25 | number:'1.0-0' }}</span>
+            <span>0</span>
+          </div>
+
+          <div class="daily-chart-scroll">
+            <div class="daily-plot">
+              <div class="chart-gridlines" aria-hidden="true">
+                <i></i>
+                <i></i>
+                <i></i>
+                <i></i>
+                <i></i>
+              </div>
+
+              <div class="daily-columns">
+                @for (day of dailyActivity(); track day.date) {
+                  <div class="daily-column">
+                    <div class="daily-bar-space">
+                      <div
+                        class="daily-bar"
+                        [style.height.%]="dailyPercentage(day.total_events)"
+                        [attr.title]="day.date + ': ' + day.total_events + ' atividades, ' + day.active_users + ' usuários e ' + day.app_opens + ' aberturas'"
+                      ></div>
+                    </div>
+
+                    <span class="day-label">
+                      {{ day.date.slice(8, 10) }}/{{ day.date.slice(5, 7) }}
+                    </span>
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+
+        </div>
+      } @else {
+        <div class="empty-state">
+          Nenhuma atividade registrada no período.
+        </div>
+      }
+
+    </section>
+
+    <div class="secondary-charts">
+
+      <section class="chart-card">
+
+        <header class="section-heading">
+          <div>
+            <h3>Tipos de atividade</h3>
+            <p>Distribuição dos eventos registrados.</p>
+          </div>
+        </header>
+
+        <div class="distribution-layout">
+
+          <div
+            class="donut-chart"
+            [style.background]="distributionGradient()"
+            role="img"
+            aria-label="Gráfico de distribuição por tipo de atividade"
+          >
+            <div class="donut-center">
+              <strong>
+                {{ data.total_events | number:'1.0-0' }}
+              </strong>
+              <span>Atividades</span>
+            </div>
+          </div>
+
+          <div class="distribution-legend">
+            @for (item of activityDistribution(); track item.label) {
+              <div class="legend-row">
+                <i [style.background]="item.color"></i>
+                <span>{{ item.label }}</span>
+                <strong>{{ item.value | number:'1.0-0' }}</strong>
+                <small>{{ item.percentage | number:'1.0-1' }}%</small>
+              </div>
+            }
+          </div>
+
+        </div>
+
+      </section>
+
+      <section class="chart-card">
+
+        <header class="section-heading">
+          <div>
+            <h3>Atividade por usuário</h3>
+            <p>Usuários com maior utilização no período.</p>
+          </div>
+        </header>
+
+        <div class="ranking-chart">
+          @for (user of rankedUsers().slice(0, 10); track user.user_id) {
+            <button
+              type="button"
+              class="ranking-row"
+              [class.ranking-selected]="selectedUserId() === user.user_id"
+              (click)="filterUser(user.user_id)"
+              [attr.title]="'Filtrar histórico de ' + user.user_name"
+            >
+              <div class="ranking-label">
+                <span>{{ user.user_name }}</span>
+                <strong>{{ user.total_events | number:'1.0-0' }}</strong>
+              </div>
+
+              <div class="ranking-track">
+                <div
+                  class="ranking-fill"
+                  [style.width.%]="userPercentage(user.total_events)"
+                ></div>
+              </div>
+            </button>
+          } @empty {
+            <div class="empty-state">
+              Nenhum usuário com atividade registrada.
+            </div>
+          }
+        </div>
+
+      </section>
+
+    </div>
+
+    <section class="chart-card recent-users-card">
+
+      <header class="section-heading">
+        <div>
+          <h3>Usuários com atividade recente</h3>
+          <p>
+            Usuários com eventos registrados nos últimos cinco minutos.
+            Não representa presença online em tempo real.
+          </p>
+        </div>
+
+        <span class="recent-count">
+          {{ recentUsers().length }}
+        </span>
+      </header>
+
+      <div class="recent-users">
+        @for (user of recentUsers(); track user.user_id) {
+          <button
+            type="button"
+            class="recent-user"
+            (click)="filterUser(user.user_id)"
+          >
+            <span class="user-avatar">
+              {{ user.user_name.charAt(0).toUpperCase() }}
+            </span>
+
+            <div class="recent-user-copy">
+              <strong>{{ user.user_name }}</strong>
+              <small>
+                {{ utcDate(user.last_access) | date:'HH:mm:ss':'-0300' }}
+              </small>
+            </div>
+
+            <i class="recent-dot"></i>
+          </button>
+        } @empty {
+          <div class="empty-state">
+            Nenhum usuário com atividade nos últimos cinco minutos.
+          </div>
+        }
+      </div>
+
+    </section>
+
+    <section class="chart-card user-summary-card">
+
+      <header class="section-heading">
+        <div>
+          <h3>Resumo por usuário</h3>
+          <p>Selecione um usuário para consultar seu histórico.</p>
+        </div>
+
+        <span class="section-count">
+          {{ data.total_users }} usuários
+        </span>
+      </header>
+
+      <div class="table-scroll">
+
+        <table class="monitoring-table user-summary-table">
+          <thead>
+            <tr>
+              <th>Usuário</th>
+              <th>Última atividade</th>
+              <th class="numeric">Aberturas</th>
+              <th class="numeric">Logins</th>
+              <th class="numeric">Fotos</th>
+              <th class="numeric">Vídeos</th>
+              <th class="numeric">Álbuns</th>
+              <th class="numeric">Pessoas</th>
+              <th class="numeric">Total</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (user of rankedUsers(); track user.user_id) {
+              <tr [class.selected-row]="selectedUserId() === user.user_id">
+                <td>
+                  <button
+                    type="button"
+                    class="user-link"
+                    (click)="filterUser(user.user_id)"
+                  >
+                    <span class="user-avatar small">
+                      {{ user.user_name.charAt(0).toUpperCase() }}
+                    </span>
+
+                    {{ user.user_name }}
+
+                    @if (user.recently_active) {
+                      <i
+                        class="recent-dot"
+                        title="Atividade recente"
+                      ></i>
+                    }
+                  </button>
+                </td>
+
+                <td>
+                  {{ utcDate(user.last_access) | date:'dd/MM/yyyy HH:mm':'-0300' }}
+                </td>
+
+                <td class="numeric">{{ user.app_opens }}</td>
+                <td class="numeric">{{ user.logins }}</td>
+                <td class="numeric">{{ user.photos_viewed }}</td>
+                <td class="numeric">{{ user.videos_played }}</td>
+                <td class="numeric">{{ user.albums_viewed }}</td>
+                <td class="numeric">{{ user.people_viewed }}</td>
+                <td class="numeric total-cell">{{ user.total_events }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="9" class="empty-state">
+                  Nenhum usuário com atividade registrada no período.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+
+      </div>
+
+    </section>
+
+  }
+
+  <section class="chart-card history-card">
+
+    <header class="section-heading">
+      <div>
+        <h3>Histórico detalhado de atividades</h3>
+        <p>Registros individuais de utilização do VIVARO.</p>
+      </div>
+
+      <span class="section-count">
+        {{ total() | number:'1.0-0' }} registros
+      </span>
+    </header>
+
+    <div class="history-filters">
+
+      <label class="filter-field">
+        <span>Usuário</span>
+
+        <select
+          [ngModel]="selectedUserId()"
+          (ngModelChange)="filterUser($event)"
+        >
+          <option value="">Todos os usuários</option>
+
+          @for (user of rankedUsers(); track user.user_id) {
+            <option [value]="user.user_id">
+              {{ user.user_name }}
+            </option>
+          }
+        </select>
+      </label>
+
+      <label class="filter-field">
+        <span>Tipo de atividade</span>
+
+        <select
+          [ngModel]="selectedEventType()"
+          (ngModelChange)="filterEvent($event)"
+        >
+          <option value="">Todas as atividades</option>
+
+          @for (event of eventOptions; track event.value) {
+            <option [value]="event.value">
+              {{ event.label }}
+            </option>
+          }
+        </select>
+      </label>
+
+      <button
+        class="secondary-button"
+        type="button"
+        (click)="clearFilters()"
+      >
+        Limpar filtros
+      </button>
+
+    </div>
+
+    @if (historyError(); as error) {
+      <div class="monitoring-error" role="alert">
+        {{ error }}
+      </div>
+    } @else if (historyLoading()) {
+      <div class="monitoring-loading" role="status">
+        Carregando histórico de atividades...
+      </div>
+    } @else {
+
+      <div class="table-scroll">
+
+        <table class="monitoring-table history-table">
+          <thead>
+            <tr>
+              <th>Data e horário</th>
+              <th>Usuário</th>
+              <th>Atividade</th>
+              <th>Foto, vídeo, álbum ou pessoa</th>
+              <th>Dispositivo</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (event of events(); track event.id) {
+              <tr>
+                <td class="timestamp-cell">
+                  {{ utcDate(event.created_at) | date:'dd/MM/yyyy HH:mm:ss':'-0300' }}
+                </td>
+
+                <td class="history-user">
+                  {{ event.user_name }}
+                </td>
+
+                <td>
+                  <span
+                    class="event-chip"
+                    [attr.data-event]="event.event_type"
+                  >
+                    {{ eventLabel(event.event_type) }}
+                  </span>
+                </td>
+
+                <td
+                  class="resource-cell"
+                  [attr.title]="event.resource_name || event.resource_id"
+                >
+                  {{ event.resource_name || event.resource_id || '—' }}
+                </td>
+
+                <td>
+                  {{ event.device_type || 'Não informado' }}
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty-state">
+                  Nenhum registro encontrado para os filtros selecionados.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+
+      </div>
+
+      @if (totalPages() > 1) {
+        <footer class="history-pagination">
+
+          <span>
+            Página {{ page() }} de {{ totalPages() }}
+            · {{ total() }} registros
+          </span>
+
+          <div class="pagination-actions">
+            <button
+              type="button"
+              class="secondary-button"
+              [disabled]="page() <= 1"
+              (click)="changePage(1)"
+            >
+              Primeira
+            </button>
+
+            <button
+              type="button"
+              class="secondary-button"
+              [disabled]="page() <= 1"
+              (click)="changePage(page() - 1)"
+            >
+              Anterior
+            </button>
+
+            <button
+              type="button"
+              class="secondary-button"
+              [disabled]="page() >= totalPages()"
+              (click)="changePage(page() + 1)"
+            >
+              Próxima
+            </button>
+
+            <button
+              type="button"
+              class="secondary-button"
+              [disabled]="page() >= totalPages()"
+              (click)="changePage(totalPages())"
+            >
+              Última
+            </button>
+          </div>
+
+        </footer>
+      }
+
+    }
+
+  </section>
+
+  <footer class="privacy-note">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" />
+      <path d="m9 12 2 2 4-4" />
+    </svg>
+
+    <div>
+      <strong>Privacidade e retenção de dados</strong>
+
+      <p>
+        O painel apresenta as atividades registradas automaticamente
+        pelo VIVARO durante a utilização por usuários autenticados.
+        Os registros possuem retenção prevista de 30 dias e não
+        representam necessariamente todas as utilizações do aplicativo.
+        Todos os horários são apresentados no horário de Brasília.
+      </p>
+    </div>
+  </footer>
+
+</section>

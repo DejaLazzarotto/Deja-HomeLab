@@ -13,6 +13,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { firstValueFrom } from 'rxjs';
 
+import { AccessMonitoringService } from '../../../core/access-monitoring/access-monitoring.service';
 import { FavoritesService } from '../../../core/favorites/favorites.service';
 import { MusicPlayerService } from '../../../core/music/music-player.service';
 
@@ -46,6 +47,8 @@ export class AlbumMediaViewerPageComponent implements OnInit, OnDestroy {
   private readonly http = inject(HttpClient);
 
   private readonly favoritesService = inject(FavoritesService);
+
+  private readonly accessMonitoring = inject(AccessMonitoringService);
 
   private readonly music = inject(MusicPlayerService);
 
@@ -186,6 +189,17 @@ export class AlbumMediaViewerPageComponent implements OnInit, OnDestroy {
     }
 
     this.music.resumeFromVideo();
+  }
+
+  recordVideoPlayback(): void {
+    const media = this.media();
+
+    if (
+      media?.media_type === 'video' &&
+      this.mediaId() === media.id
+    ) {
+      this.accessMonitoring.record('video_play', media.id);
+    }
   }
 
   ngOnDestroy(): void {
@@ -554,6 +568,13 @@ export class AlbumMediaViewerPageComponent implements OnInit, OnDestroy {
     void this.refreshFavorite(media.id);
 
     await this.loadMediaBlob(media);
+
+    if (
+      media.media_type === 'image' &&
+      this.mediaId() === media.id
+    ) {
+      this.accessMonitoring.record('photo_view', media.id);
+    }
   }
 
   private async loadMediaBlob(
