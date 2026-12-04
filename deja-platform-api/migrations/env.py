@@ -18,6 +18,7 @@ from deja_platform_api.chamados.tickets.timeline.models import (
 from deja_platform_api.companies.models import CompanyModel
 from deja_platform_api.core.config import get_settings
 from deja_platform_api.core.database import Base
+from deja_platform_api.fotos.access_monitoring.models import FotosAccessEventModel
 from deja_platform_api.fotos.curation.job_models import FotosFaceJobModel
 from deja_platform_api.indicators.models import IndicatorModel
 from deja_platform_api.measurements.models import MeasurementModel
@@ -51,6 +52,7 @@ _registered_models = (
     ChamadosTicketModel,
     ChamadosTicketTimelineModel,
     CompanyModel,
+    FotosAccessEventModel,
     FotosFaceJobModel,
     IndicatorModel,
     MeasurementModel,

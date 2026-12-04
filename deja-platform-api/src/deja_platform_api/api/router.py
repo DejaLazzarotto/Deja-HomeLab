@@ -33,6 +33,9 @@ from deja_platform_api.companies.router import (
 from deja_platform_api.dashboards.router import (
     router as dashboards_router,
 )
+from deja_platform_api.fotos.access_monitoring.router import (
+    router as fotos_access_monitoring_router,
+)
 from deja_platform_api.fotos.albums.router import (
     router as fotos_albums_router,
 )
@@ -96,6 +99,7 @@ api_router.include_router(fotos_favorites_router)
 api_router.include_router(fotos_people_router)
 api_router.include_router(fotos_music_router)
 api_router.include_router(fotos_curation_router)
+api_router.include_router(fotos_access_monitoring_router)
 
 api_router.include_router(indicators_router)
 api_router.include_router(measurements_router)
