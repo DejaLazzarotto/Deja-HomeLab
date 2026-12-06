@@ -51,6 +51,12 @@ interface AvatarFaceItem {
   readonly height: number;
 }
 interface AvatarFacePage extends Page<AvatarFaceItem> {}
+
+interface AvatarCorrectionContext {
+  readonly face_id: string;
+  readonly media_id: string;
+  readonly person_id: string;
+}
 interface Box {
   readonly x: number;
   readonly y: number;
@@ -95,7 +101,10 @@ export class CurationManagementComponent implements OnDestroy {
   readonly auditMediaId = input<string | null>(null);
   readonly auditReviewClosed = output<boolean>();
   readonly correctionMediaId = computed(
-    () => this.auditMediaId() ?? this.correctionReference()?.media_id ?? null
+    () => this.auditMediaId()
+      ?? this.correctionAvatar()?.media_id
+      ?? this.correctionReference()?.media_id
+      ?? null
   );
   readonly canSelectEnvironment = input(false);
   readonly activeTab = signal<CurationTab>(this.restoreActiveTab());
@@ -151,6 +160,7 @@ export class CurationManagementComponent implements OnDestroy {
   readonly references = signal<readonly ReferenceItem[]>([]);
 
   readonly correctionReference = signal<ReferenceItem | null>(null);
+  readonly correctionAvatar = signal<AvatarCorrectionContext | null>(null);
   readonly correctionOpen = signal(false);
   readonly correctionLoading = signal(false);
   readonly correctionRemoved = signal(false);
@@ -1195,12 +1205,40 @@ export class CurationManagementComponent implements OnDestroy {
   async openReferenceCorrection(
     reference: ReferenceItem,
   ): Promise<void> {
+    await this.openFaceCorrection(reference, null);
+  }
+
+  async openAvatarCorrection(
+    face: AvatarFaceItem,
+  ): Promise<void> {
+    const personId = this.selectedAvatarPersonId();
+
+    if (!personId || !this.avatarFaces().some(
+      item => item.id === face.id && item.media_id === face.media_id
+    )) return;
+
+    await this.openFaceCorrection(null, {
+      face_id: face.id,
+      media_id: face.media_id,
+      person_id: personId,
+    });
+  }
+
+  private async openFaceCorrection(
+    reference: ReferenceItem | null,
+    avatar: AvatarCorrectionContext | null,
+  ): Promise<void> {
     if (!this.canManage() || this.busy() || this.correctionOpen()) return;
+
+    const target = avatar ?? reference;
+
+    if (!target) return;
 
     const sequence = ++this.correctionSequence;
 
     this.correctionScrollPosition = window.scrollY;
     this.correctionReference.set(reference);
+    this.correctionAvatar.set(avatar);
     this.correctionOriginal = null;
     this.correctionFaceSequence = 0;
     this.correctionTaughtFaceIds.set([]);
@@ -1218,14 +1256,14 @@ export class CurationManagementComponent implements OnDestroy {
     try {
       const item = await firstValueFrom(
         this.http.get<MediaItem>(
-          `/api/fotos/media/${reference.media_id}`,
+          `/api/fotos/media/${target.media_id}`,
         ),
       );
 
       if (this.destroyed || sequence !== this.correctionSequence) return;
 
       if (item.media_type !== 'image') {
-        throw new Error('A referencia nao pertence a uma fotografia.');
+        throw new Error('O rosto nao pertence a uma fotografia.');
       }
 
       await this.selectMedia(item);
@@ -1237,7 +1275,7 @@ export class CurationManagementComponent implements OnDestroy {
       }
 
       let face = this.faces().find(
-        item => item.id === reference.face_id,
+        item => item.id === target.face_id,
       );
 
       while (
@@ -1255,7 +1293,7 @@ export class CurationManagementComponent implements OnDestroy {
         if (this.faces().length <= previousCount) break;
 
         face = this.faces().find(
-          item => item.id === reference.face_id,
+          item => item.id === target.face_id,
         );
       }
 
@@ -1265,7 +1303,7 @@ export class CurationManagementComponent implements OnDestroy {
         );
       }
 
-      if (!face || face.person_id !== reference.person_id ||
+      if (!face || face.person_id !== target.person_id ||
           face.status !== 'confirmed') {
         throw new Error('Marcacao facial correspondente nao encontrada.');
       }
@@ -1282,6 +1320,7 @@ export class CurationManagementComponent implements OnDestroy {
         );
         this.correctionOpen.set(false);
         this.correctionReference.set(null);
+        this.correctionAvatar.set(null);
         this.correctionOriginal = null;
         this.correctionReplacement.set(null);
         this.correctionHistory.set([]);
@@ -1382,6 +1421,7 @@ export class CurationManagementComponent implements OnDestroy {
 
   private resetCorrectionState(): void {
     this.correctionReference.set(null);
+    this.correctionAvatar.set(null);
     this.correctionOriginal = null;
     this.correctionFaceSequence = 0;
     this.correctionTaughtFaceIds.set([]);
@@ -1442,11 +1482,12 @@ export class CurationManagementComponent implements OnDestroy {
 
   async closeReferenceCorrection(): Promise<void> {
     const reference = this.correctionReference();
+    const avatar = this.correctionAvatar();
     const auditMediaId = this.auditMediaId();
     const mediaId = this.correctionMediaId();
 
     if (
-      (!reference && !auditMediaId) ||
+      (!reference && !avatar && !auditMediaId) ||
       !mediaId ||
       !this.correctionOpen() ||
       !this.canManage() ||
@@ -1520,7 +1561,9 @@ export class CurationManagementComponent implements OnDestroy {
         this.http.post<void>(
           auditMediaId
             ? `/api/fotos/curation/media/${auditMediaId}/audit-correction`
-            : `/api/fotos/curation/references/${reference!.id}/photograph-correction`,
+            : avatar
+              ? `/api/fotos/curation/people/${avatar.person_id}/faces/${avatar.face_id}/photograph-correction`
+              : `/api/fotos/curation/references/${reference!.id}/photograph-correction`,
           payload,
         ),
       );
@@ -1549,6 +1592,17 @@ export class CurationManagementComponent implements OnDestroy {
     this.correctionLoading.set(true);
 
     try {
+      if (avatar) {
+        this.avatarFaceSequence++;
+        this.avatarFaceLoading.set(false);
+        this.releaseAvatarFaceUrls();
+        this.avatarFaces.set([]);
+        this.avatarFacePage.set(0);
+        this.avatarFaceTotal.set(0);
+
+        await this.loadAvatarFaces();
+      }
+
       await this.loadReferences();
 
       for (let page = 2; page <= previousPage; page++) {

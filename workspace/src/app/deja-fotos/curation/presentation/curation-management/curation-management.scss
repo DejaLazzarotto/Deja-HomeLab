@@ -178,6 +178,33 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
   gap: .7rem;
 }
 
+.avatar-face-actions {
+  display: flex;
+  flex-direction: column;
+  gap: .45rem;
+  min-width: 0;
+}
+
+.avatar-face-actions .avatar-photo-card {
+  width: 100%;
+  min-width: 0;
+}
+
+.avatar-correction-button {
+  width: 100%;
+  min-width: 0;
+  padding: .45rem .25rem;
+  border: 1px solid var(--workspace-color-border);
+  border-radius: 7px;
+  font-size: .78rem;
+  text-align: center;
+}
+
+.avatar-correction-button:not(:disabled):hover {
+  border-color: var(--workspace-color-primary, #2057a6);
+  background: var(--workspace-color-primary-soft, rgb(79 140 255 / 10%));
+}
+
 .avatar-photo-card {
   display: grid;
   gap: .45rem;
