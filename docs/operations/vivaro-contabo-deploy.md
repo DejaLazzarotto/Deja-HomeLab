@@ -1,11 +1,11 @@
-# Publicacao na Contabo — Deja Platform e VIVARO
+# Publicacao na Contabo — Deja Platform, Workspace e VIVARO
 
 ## Objetivo
 
 Procedimento operacional para publicar alteracoes da API Deja Platform
-e do VIVARO PWA no servidor Contabo.
+do Workspace e do VIVARO PWA no servidor Contabo.
 
-Baseado na publicacao realizada e homologada em 20/11/2026.
+Baseado nas publicacoes realizadas e homologadas em 20/11/2026 e 06/12/2026.
 
 Este documento complementa:
 - docs/operations/deployment-flow.md
@@ -28,7 +28,7 @@ Este documento complementa:
 9. Nao publicar o frontend enquanto a API estiver com falhas.
 10. Manter o rollback disponivel ate a homologacao final.
 
-## Ambiente confirmado em 20/11/2026
+## Ambiente confirmado em 06/12/2026
 
 Repositorio GitHub:
 DejaLazzarotto/Deja-HomeLab
@@ -66,7 +66,12 @@ VIVARO:
 Workspace:
  /var/www/deja/apps/deja-workspace
 
-Endereco publico:
+Enderecos publicos:
+
+Workspace:
+ https://app.deja.com.br/plataforma/
+
+VIVARO:
  https://app.deja.com.br/vivaro/
 
 ## 1. Preparacao local
@@ -80,14 +85,24 @@ Executar os testes aplicaveis a alteracao.
 Para alteracoes na API, obrigatoriamente testar tambem
 a importacao completa da aplicacao:
 
-    python -c "from deja_platform_api.main import app; print('OK:', len(app.routes))"
+Executar a partir do diretorio local da API, com o ambiente
+virtual ativo e as configuracoes locais disponiveis.
+
+    python -c "from deja_platform_api.main import app; print('OK: API importada. Caminhos:', len(app.openapi()['paths']))"
+
+Validar tambem os caminhos e metodos HTTP especificos
+da funcionalidade alterada.
 
 Executar os testes de integracao pertinentes.
 
 Nao considerar suficiente um teste que apenas verifica a
 existencia de uma classe ou metodo.
 
-Para o VIVARO, executar testes Angular e build de producao.
+Para o Workspace e o VIVARO, executar os testes Angular
+e o build de producao dos componentes alterados.
+
+Nao republicar componentes que nao sofreram alteracoes,
+salvo quando houver dependencia tecnica comprovada.
 
 Somente apos homologacao:
 - revisar git diff;
@@ -160,9 +175,49 @@ Instalar o pacote utilizando o ambiente existente:
 
 ## 4. BLOQUEIO OBRIGATORIO ANTES DO REINICIO
 
-Apos instalar e ANTES de reiniciar, executar:
+Apos instalar e ANTES de reiniciar, acessar obrigatoriamente
+o diretorio de trabalho da API:
 
-    /var/www/deja/apps/deja-platform-api/.venv/bin/python -c "from deja_platform_api.main import app; print('OK: API importada. Rotas:', len(app.routes))"
+    cd /var/www/deja/apps/deja-platform-api
+
+O arquivo .env e carregado por caminho relativo ao diretorio
+de trabalho. Executar o teste a partir de /home/deja pode
+causar erros de configuracao, mesmo com o pacote instalado
+corretamente.
+
+Executar o teste de importacao completa:
+
+    .venv/bin/python -c "from deja_platform_api.main import app; print('OK: API importada. Caminhos:', len(app.openapi()['paths']))"
+
+Confirmar o ambiente de execucao:
+
+    .venv/bin/python -c "from deja_platform_api.core.config import get_settings; print('Ambiente:', get_settings().app_env)"
+
+Resultado esperado: production.
+
+Nunca imprimir credenciais ou o conteudo completo do .env.
+
+Listar os caminhos efetivamente registrados:
+
+    .venv/bin/python -c "from deja_platform_api.main import app; print(*sorted(app.openapi()['paths']), sep=chr(10))"
+
+Confirmar os caminhos e metodos HTTP esperados para a
+funcionalidade publicada.
+
+O esquema OpenAPI pode ser gerado internamente mesmo com
+a documentacao HTTP desabilitada em producao.
+
+Nao utilizar len(app.routes) como criterio de aprovacao.
+O FastAPI pode agrupar rotas em objetos _IncludedRouter,
+e a quantidade de elementos nao representa a quantidade
+real de endpoints.
+
+Na versao FastAPI 0.157.0, em producao, foram observados
+dois elementos em app.routes e 96 caminhos OpenAPI validos.
+
+A quantidade 96 corresponde exclusivamente a publicacao
+do commit 1416931. Nao deve ser utilizada como limite fixo
+nas publicacoes futuras.
 
 Se houver Traceback ou erro, NAO REINICIAR.
 
@@ -224,6 +279,55 @@ Nao usar edicao direta de site-packages como procedimento
 normal de publicacao. A correcao emergencial realizada
 nesse incidente deve permanecer registrada como excecao.
 
+## 5.1. Ocorrencias de 06/12/2026
+
+Durante a publicacao do commit 1416931 foram identificadas
+duas deficiencias no procedimento documentado.
+
+Primeira ocorrencia:
+
+    ValidationError: Settings
+    DB_USER: Field required
+    DB_PASSWORD: Field required
+    JWT_SECRET_KEY: Field required
+
+Causa:
+O teste de importacao foi executado fora do diretorio
+de trabalho da API.
+
+Solucao:
+Acessar /var/www/deja/apps/deja-platform-api antes de
+executar o Python do ambiente virtual.
+
+Nao foi necessario modificar o arquivo .env, alterar
+credenciais ou corrigir o codigo-fonte.
+
+Segunda ocorrencia:
+
+    OK: API importada. Rotas: 2
+
+Causa:
+A contagem de app.routes nao representa a quantidade
+de endpoints efetivamente registrados.
+
+Ambiente confirmado:
+- FastAPI 0.157.0
+- APP_ENV production
+- _IncludedRouter
+- APIRoute /health
+
+Solucao:
+Validar os caminhos e metodos HTTP por meio de app.openapi().
+
+Foram confirmados 96 caminhos OpenAPI, incluindo:
+
+    POST /api/fotos/curation/people/{person_id}/faces/{face_id}/photograph-correction
+
+    POST /api/fotos/curation/references/{reference_id}/photograph-correction
+
+A API foi reiniciada somente apos essas validacoes,
+com inicializacao normal e health check HTTP 200.
+
 ## 6. Build do VIVARO
 
 No Windows, dentro de workspace:
@@ -244,7 +348,123 @@ Conferir:
 Criar pacote tar.gz somente com o conteudo de browser.
 Testar a leitura integral do pacote antes da transferencia.
 
-## 7. Transferencia e publicacao do frontend
+## 6.1. Build e publicacao do Workspace
+
+Procedimento homologado em 06/12/2026.
+
+No Windows:
+
+    Set-Location D:\ADD\Deja-HomeLab\workspace
+
+Executar testes e build:
+
+    npx ng test --watch=false
+
+    npm run build
+
+Diretorio dos arquivos compilados:
+
+    D:\ADD\Deja-HomeLab\workspace\dist\deja-workspace\browser
+
+Confirmar a existencia de index.html, arquivos JavaScript,
+CSS e recursos estaticos.
+
+Confirmar obrigatoriamente:
+
+    <base href="/plataforma/">
+
+Se o build ja estiver testado e homologado e corresponder
+ao commit publicado, nao e necessario recompilar.
+
+Os comandos seguintes utilizam o commit 1416931 como
+exemplo. Substituir pelo commit da publicacao corrente.
+
+Compactar somente o conteudo de browser:
+
+    tar -czf "$env:TEMP\deja-workspace-1416931.tar.gz" -C "D:\ADD\Deja-HomeLab\workspace\dist\deja-workspace\browser" .
+
+Validar:
+
+    tar -tzf "$env:TEMP\deja-workspace-1416931.tar.gz"
+
+Transferir:
+
+    scp "$env:TEMP\deja-workspace-1416931.tar.gz" deja@185.209.230.77:/home/deja/
+
+Acessar o servidor:
+
+    ssh deja@185.209.230.77
+
+Validar o pacote recebido:
+
+    tar -tzf /home/deja/deja-workspace-1416931.tar.gz
+
+Criar diretorio de preparacao:
+
+    mkdir /home/deja/deja-workspace-1416931-staging
+
+Extrair:
+
+    tar -xzf /home/deja/deja-workspace-1416931.tar.gz -C /home/deja/deja-workspace-1416931-staging
+
+Conferir arquivos:
+
+    ls -lh /home/deja/deja-workspace-1416931-staging/
+
+Validar novamente o base href:
+
+    grep -o '<base href="[^"]*">' /home/deja/deja-workspace-1416931-staging/index.html
+
+Antes da troca, confirmar:
+- API operacional, quando alterada;
+- backup do Workspace criado e validado;
+- diretorios de nova versao e rollback ainda inexistentes;
+- permissao de leitura dos arquivos pelo Nginx.
+
+Preparar a nova versao:
+
+    sudo cp -a /home/deja/deja-workspace-1416931-staging /var/www/deja/apps/deja-workspace-1416931-new
+
+Verificar os diretorios:
+
+    sudo ls -ld /var/www/deja/apps/deja-workspace /var/www/deja/apps/deja-workspace-1416931-new
+
+Preservar a versao anterior:
+
+    sudo mv -T --no-clobber /var/www/deja/apps/deja-workspace /var/www/deja/apps/deja-workspace-pre-1416931
+
+Confirmar que a pasta anterior foi efetivamente renomeada
+e que o caminho oficial ficou livre. A ausencia de saida
+do comando mv nao comprova que a troca ocorreu.
+
+Ativar a nova versao imediatamente:
+
+    sudo mv -T --no-clobber /var/www/deja/apps/deja-workspace-1416931-new /var/www/deja/apps/deja-workspace
+
+Existe um breve intervalo de indisponibilidade entre as
+duas renomeacoes. Se a ativacao falhar, restaurar a pasta
+anterior antes de prosseguir.
+
+Nao aplicar chmod 777. Preservar permissoes suficientes
+para leitura dos arquivos pelo Nginx.
+
+Nao reiniciar o Nginx quando sua configuracao nao tiver
+sido modificada.
+
+Validar HTTP 200 no endereco:
+
+    https://app.deja.com.br/plataforma/
+
+Validar tambem os arquivos JavaScript e CSS especificos
+do build publicado.
+
+Homologar a funcionalidade no navegador, utilizando
+Ctrl + F5 para atualizar os arquivos em cache.
+
+Preservar a versao anterior e os backups ate a
+homologacao final e autorizacao expressa de limpeza.
+
+## 7. Transferencia e publicacao do frontend VIVARO
 
 Transferir via scp para /home/deja.
 
@@ -305,6 +525,13 @@ Na falha do VIVARO:
    arquivo vivaro-pwa.tar.gz de backup.
 3. Validar HTTPS e funcionamento no navegador.
 
+Na falha do Workspace:
+1. Interromper a publicacao.
+2. Preservar a versao com problema para diagnostico.
+3. Restaurar a pasta anterior de rollback ou o arquivo
+   deja-workspace.tar.gz de backup.
+4. Validar HTTPS, JavaScript, CSS e funcionamento no navegador.
+
 Nao restaurar automaticamente o banco de dados.
 Avaliar primeiro se houve alguma alteracao de schema
 ou de dados e o impacto sobre registros recentes.
@@ -352,3 +579,64 @@ pre-vivaro-people-20261120-217cd06
 
 Resultado:
 API e VIVARO homologados em producao.
+
+---
+
+Referencia da publicacao de 06/12/2026:
+
+Funcionalidade:
+Correcao de pessoa diretamente na galeria de avatares
+da curadoria fotografica.
+
+Commit anterior:
+46e9a6b
+
+Commit publicado:
+1416931
+
+Componentes publicados:
+- Deja Platform API
+- Angular Workspace
+
+Componentes preservados:
+- VIVARO PWA
+- Estrutura do banco de dados
+- Diretorios de midias
+
+Testes automatizados:
+- API: 946 aprovados e 1 ignorado.
+- Workspace: 310 aprovados.
+- VIVARO PWA: 81 aprovados.
+- Total: 1337 testes aprovados.
+
+Ressalvas:
+- Testes de integracao MySQL nao incluidos na execucao
+  final devido a protecao do banco de testes.
+- Advertencias de orcamento SCSS nao impeditivas.
+- Avatares anteriormente definidos nao sao removidos
+  automaticamente pela correcao facial.
+
+Backup de producao:
+ /var/www/deja/backups/pre-avatar-correction-20261206-1416931
+
+Arquivos de backup validados:
+- api.tar.gz
+- deja_platform.sql.gz
+- deja-workspace.tar.gz
+
+Validacao da API:
+- Importacao completa aprovada.
+- 96 caminhos OpenAPI.
+- Endpoints de correcao facial confirmados.
+- Servico active.
+- Inicializacao sem erros criticos.
+- Health check HTTP 200.
+
+Validacao do Workspace:
+- /plataforma/ HTTP 200.
+- main-P55A6ZI5.js HTTP 200.
+- chunk-DZgJ0gO2.js HTTP 200.
+- styles-MVSYMFFQ.css HTTP 200.
+
+Resultado:
+API e Workspace homologados em producao em 06/12/2026.
