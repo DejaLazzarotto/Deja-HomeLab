@@ -705,6 +705,41 @@ class FotosCurationService:
             original_person_id=reference.person_id,
         )
 
+    def correct_avatar_face(
+        self,
+        person_id: str,
+        face_id: str,
+        correction: PhotographCorrection,
+        user: AuthenticatedUser,
+    ) -> None:
+        """Corrige uma fotografia a partir de um rosto confirmado."""
+        self._manager(user)
+
+        face, media = self._face(face_id, user)
+
+        self._require_image_media(media)
+        self._person(person_id, media, user)
+
+        if (
+            face.status != "confirmed"
+            or face.person_id != person_id
+        ):
+            raise FaceInvalid(
+                "O rosto nao pertence mais a pessoa selecionada."
+            )
+
+        if media.processing_status != "ready":
+            raise FaceInvalid(
+                "A midia precisa estar pronta."
+            )
+
+        self._apply_photograph_correction(
+            media,
+            correction,
+            user,
+            original_person_id=person_id,
+        )
+
     def correct_audit_photograph(
         self,
         media_id: str,

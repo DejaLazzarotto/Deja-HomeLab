@@ -289,6 +289,26 @@ def reference_image(
 
 
 @router.post(
+    "/people/{person_id}/faces/{face_id}/photograph-correction",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def conclude_avatar_face_correction(
+    person_id: ResourceId,
+    face_id: ResourceId,
+    payload: PhotographCorrection,
+    service: CurationServiceDependency,
+    user: Manager,
+) -> None:
+    """Conclui a correcao facial diretamente pela tela Avatares."""
+    service.correct_avatar_face(
+        person_id,
+        face_id,
+        payload,
+        user,
+    )
+
+
+@router.post(
     "/media/{media_id}/audit-correction",
     status_code=status.HTTP_204_NO_CONTENT,
 )
