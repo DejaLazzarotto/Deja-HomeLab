@@ -2,7 +2,7 @@
 
 ## Status
 
-Versão: 1.0
+Versão: 1.1
 Data: 06/12/2026
 Status: Especificação inicial
 
@@ -722,3 +722,506 @@ O propósito do VETTRO não é substituir um sistema
 contábil ou fiscal, mas fornecer informações
 gerenciais para o motorista compreender e melhorar
 a rentabilidade de sua atividade.
+
+
+## Complemento - Governança comercial
+
+### RN-COM-001 — Identidade institucional
+
+Cada motorista deverá possuir uma identidade
+institucional administrada pela Deja Platform.
+
+Uma identidade existente poderá ser vinculada
+ao VETTRO mediante autenticação e autorização.
+
+Não criar identidades duplicadas.
+
+A existência de uma conta institucional não
+constitui autorização automática para utilizar
+o VETTRO.
+
+### RN-COM-002 — Ativação da conta
+
+A ativação dependerá de:
+
+- Confirmação do endereço de e-mail.
+- Autorização de cadastramento.
+- Provisionamento institucional.
+- Vinculação ao produto.
+- Concessão das permissões necessárias.
+- Criação da licença.
+
+O provisionamento deverá prevenir duplicidades
+e inconsistências em caso de falhas.
+
+### RN-COM-003 — Isolamento
+
+Cada assinante deverá possuir um contexto
+individual de propriedade dos dados.
+
+A autenticação, autorização e licença deverão
+ser verificadas pelo backend.
+
+Não permitir acesso aos dados de outros
+assinantes mediante manipulação de identificadores.
+
+### RN-COM-004 — Período experimental
+
+O período experimental inicial será
+de 30 dias consecutivos.
+
+A contagem deverá começar na ativação
+da licença do VETTRO.
+
+Durante esse período, o motorista terá acesso
+integral às funcionalidades disponibilizadas.
+
+O período experimental não poderá ser
+reiniciado mediante:
+
+- Reinstalação do aplicativo.
+- Alteração da senha.
+- Nova autenticação.
+- Alteração da data do dispositivo.
+
+Prorrogações administrativas deverão
+possuir rastreabilidade.
+
+### RN-COM-005 — Mensalidade
+
+O valor inicial homologado da assinatura
+mensal será R$ 14,90.
+
+O valor deverá ser administrado
+pela Deja Platform.
+
+Alterações comerciais não deverão modificar
+retroativamente cobranças já emitidas.
+
+Os valores financeiros deverão utilizar
+representação decimal de precisão adequada.
+
+### RN-COM-006 — Período de tolerância
+
+Após o encerramento do período experimental
+ou vencimento da assinatura mensal,
+conceder cinco dias consecutivos de tolerância.
+
+Durante a tolerância:
+
+- Manter o acesso operacional integral.
+- Disponibilizar a cobrança PIX.
+- Apresentar avisos de regularização.
+- Apresentar contagem regressiva.
+- Permitir continuidade da utilização.
+
+O encerramento do aviso não deverá alterar
+o prazo comercial.
+
+### RN-COM-007 — Contagem regressiva
+
+A contagem deverá ser determinada pelo servidor.
+
+Sequência visual inicial:
+
+5 dias restantes.
+4 dias restantes.
+3 dias restantes.
+2 dias restantes.
+1 dia restante.
+Prazo encerrado.
+
+O cálculo deverá utilizar a diferença entre
+o instante atual e o prazo de regularização.
+
+A quantidade apresentada deverá corresponder
+ao arredondamento para cima dos dias restantes,
+enquanto o prazo não estiver encerrado.
+
+O sistema deverá apresentar também a data
+e hora limite de regularização.
+
+O último dia deverá possuir destaque visual.
+
+A data do dispositivo não deverá constituir
+referência definitiva para o licenciamento.
+
+### RN-COM-008 — Continuidade da utilização
+
+Durante o período de tolerância,
+disponibilizar o botão:
+
+Continuar utilizando mesmo assim
+
+A utilização desse botão não deverá:
+
+- Prorrogar o período de tolerância.
+- Alterar a situação financeira.
+- Reiniciar a contagem regressiva.
+- Confirmar pagamentos.
+- Impedir avisos posteriores.
+
+Ao término do prazo, remover essa opção.
+
+### RN-COM-009 — Suspensão comercial
+
+Após o encerramento da tolerância,
+sem pagamento confirmado ou autorização
+administrativa válida, suspender a licença.
+
+A suspensão deverá bloquear novas
+operações profissionais.
+
+A identidade institucional do usuário
+deverá permanecer preservada.
+
+A suspensão do VETTRO não deverá provocar
+o bloqueio de outros produtos autorizados
+da Deja Platform.
+
+### RN-COM-010 — Preservação dos dados
+
+A suspensão comercial não deverá provocar
+exclusão dos dados do motorista.
+
+O usuário deverá manter acesso restrito para:
+
+- Consultar os próprios registros.
+- Exportar os próprios dados.
+- Consultar cobranças.
+- Regularizar a assinatura.
+- Gerenciar suas credenciais.
+
+Jornadas em andamento deverão possuir
+mecanismo seguro de encerramento.
+
+Informações pendentes de sincronização
+deverão ser preservadas.
+
+### RN-COM-011 — Cortesias e prorrogações
+
+Administradores autorizados poderão:
+
+- Conceder licenças de cortesia.
+- Prorrogar períodos experimentais.
+- Prorrogar períodos de tolerância.
+- Autorizar regularizações excepcionais.
+
+Toda alteração deverá possuir:
+
+- Identificação do responsável.
+- Data e hora.
+- Justificativa.
+- Situação anterior.
+- Nova situação.
+
+### RN-COM-012 — Configuração institucional
+
+Os parâmetros comerciais deverão permanecer
+centralizados na Deja Platform.
+
+Parâmetros iniciais:
+
+- Mensalidade: R$ 14,90.
+- Período experimental: 30 dias.
+- Período de tolerância: 5 dias.
+- Provedor financeiro: Mercado Pago.
+- Modalidade: PIX dinâmico.
+
+Não fixar esses parâmetros no frontend.
+
+
+## Complemento - Pagamentos e licenciamento
+
+### RN-PAG-001 — Provedor financeiro
+
+O Mercado Pago será o primeiro provedor
+financeiro institucional da Deja Platform.
+
+A integração deverá ocorrer exclusivamente
+por intermédio do backend institucional.
+
+### RN-PAG-002 — Cobrança individual
+
+Cada cobrança deverá possuir identificação
+individual e rastreável.
+
+A cobrança deverá estar vinculada
+ao assinante, licença e período de referência.
+
+Não emitir cobranças duplicadas
+para a mesma obrigação financeira.
+
+### RN-PAG-003 — Geração automática
+
+A primeira cobrança deverá ser gerada
+ao término do período experimental.
+
+As cobranças seguintes deverão ser geradas
+conforme os vencimentos mensais.
+
+Uma cobrança válida deverá ser reutilizada
+nos acessos posteriores.
+
+A substituição de uma cobrança expirada
+não deverá reiniciar o período de tolerância.
+
+### RN-PAG-004 — PIX Copia e Cola
+
+Disponibilizar o código PIX dinâmico
+correspondente à cobrança do assinante.
+
+O código deverá ser válido e representar
+o valor efetivamente devido.
+
+Não utilizar códigos ilustrativos em produção.
+
+### RN-PAG-005 — Confirmação automática
+
+O pagamento deverá ser confirmado mediante:
+
+- Recebimento de notificação do provedor
+  ou identificação por conciliação.
+- Validação da autenticidade da notificação,
+  quando aplicável.
+- Consulta oficial do pagamento.
+- Validação dos valores.
+- Validação da moeda.
+- Validação da conta recebedora.
+- Correspondência com a cobrança.
+- Prevenção de processamento duplicado.
+
+O recebimento de uma notificação não
+constitui isoladamente confirmação financeira.
+
+### RN-PAG-006 — Idempotência financeira
+
+Um pagamento confirmado não deverá
+ser processado mais de uma vez.
+
+Notificações duplicadas não deverão gerar:
+
+- Receitas duplicadas.
+- Renovações duplicadas.
+- Prorrogações indevidas.
+- Créditos comerciais indevidos.
+
+### RN-PAG-007 — Conciliação
+
+O sistema deverá consultar periodicamente
+as cobranças pendentes junto ao provedor.
+
+A conciliação deverá recuperar pagamentos
+confirmados cujas notificações não tenham
+sido recebidas ou processadas.
+
+Falhas temporárias deverão permitir
+novas tentativas controladas.
+
+### RN-PAG-008 — Renovação
+
+Após confirmação financeira válida,
+renovar automaticamente a licença
+pelo período contratado.
+
+Pagamentos antecipados deverão preservar
+os períodos de utilização já adquiridos.
+
+Uma cobrança liquidada deverá produzir
+somente uma renovação correspondente.
+
+A política definitiva de datas mensais,
+pagamentos durante a tolerância e pagamentos
+após suspensão deverá ser formalizada
+antes do lançamento comercial.
+
+### RN-PAG-009 — Reativação
+
+Após confirmação do pagamento correspondente,
+reativar automaticamente a licença suspensa
+por inadimplência.
+
+Preservar integralmente os dados existentes.
+
+Um pagamento não deverá remover bloqueios
+administrativos ou de segurança independentes.
+
+### RN-PAG-010 — Verificação solicitada pelo usuário
+
+O botão:
+
+Já realizei o pagamento
+
+Deverá solicitar nova verificação financeira.
+
+O acionamento do botão não poderá liberar
+uma licença sem confirmação válida.
+
+### RN-PAG-011 — Contingência administrativa
+
+A confirmação manual deverá permanecer
+como mecanismo de contingência.
+
+O administrador deverá verificar o recebimento
+antes de confirmar o pagamento.
+
+Toda confirmação manual deverá possuir
+justificativa e registro de auditoria.
+
+O processamento posterior de uma notificação
+automática não deverá duplicar a renovação.
+
+### RN-PAG-012 — Informações financeiras
+
+Distinguir:
+
+- Valor bruto recebido.
+- Tarifa do provedor financeiro.
+- Valor líquido.
+- Receita realizada.
+- Receita recorrente estimada.
+- Cobranças pendentes.
+- Pagamentos devolvidos.
+
+Não utilizar estimativas de tarifas como
+valores financeiros efetivamente realizados.
+
+### RN-PAG-013 — Divergências e devoluções
+
+Pagamentos com valores divergentes,
+duplicidades financeiras ou devoluções
+deverão possuir tratamento rastreável.
+
+Não aplicar automaticamente uma nova
+renovação em razão de pagamento excedente.
+
+A política definitiva de devoluções
+e créditos comerciais deverá ser homologada
+antes do lançamento.
+
+### RN-PAG-014 — Licenciamento offline
+
+A primeira autenticação dependerá
+de conexão com o servidor.
+
+A utilização offline deverá respeitar
+uma autorização de validade limitada.
+
+A expiração da licença não deverá causar
+perda de informações locais.
+
+O sistema deverá revalidar a autorização
+quando recuperar a conexão.
+
+A revogação imediata em dispositivos
+desconectados não poderá ser garantida.
+
+### RN-PAG-015 — Automação comercial
+
+A operação comercial normal deverá
+ocorrer sem intervenção administrativa.
+
+A automação deverá contemplar:
+
+- Emissão de cobranças.
+- Confirmação de pagamentos.
+- Conciliação.
+- Renovação.
+- Suspensão.
+- Reativação.
+
+A confirmação manual será contingencial.
+
+A automação financeira constitui requisito
+obrigatório para o lançamento comercial.
+
+O PIX Automático recorrente permanecerá
+como possibilidade de evolução futura.
+
+
+## Complemento - Governança administrativa
+
+### RN-GOV-001 — Menor privilégio
+
+A administração deverá respeitar
+permissões específicas por responsabilidade.
+
+Administradores comerciais não deverão
+possuir acesso indiscriminado aos dados
+financeiros pessoais dos motoristas.
+
+Nenhum administrador deverá conseguir
+recuperar ou visualizar senhas de usuários.
+
+### RN-GOV-002 — Auditoria
+
+Registrar as operações relevantes relacionadas a:
+
+- Usuários.
+- Permissões.
+- Licenças.
+- Assinaturas.
+- Cobranças.
+- Pagamentos.
+- Cortesias.
+- Prorrogações.
+- Suspensões.
+- Reativações.
+- Configurações comerciais.
+
+Os registros deverão identificar
+o responsável e as alterações realizadas.
+
+### RN-GOV-003 — Separação comercial
+
+As regras financeiras institucionais
+deverão permanecer separadas das informações
+financeiras profissionais dos motoristas.
+
+A receita comercial da Deja Platform
+não deverá integrar os indicadores
+operacionais individuais do VETTRO.
+
+### RN-GOV-004 — Documentos normativos
+
+As especificações comerciais detalhadas
+encontram-se nos documentos:
+
+- access-and-commercial-governance.md
+- payment-integration.md
+
+A implementação deverá respeitar também:
+
+- functional-requirements.md
+- technical-architecture.md
+- development-roadmap.md
+
+
+## Histórico de revisão - Versão 1.1
+
+Data: 07/12/2026.
+
+Alterações:
+
+- Identidade institucional.
+- Autocadastro e ativação.
+- Licenciamento por produto.
+- Período experimental de 30 dias.
+- Mensalidade inicial de R$ 14,90.
+- Período de tolerância de cinco dias.
+- Contagem regressiva.
+- Suspensão comercial.
+- Preservação dos dados.
+- Mercado Pago.
+- PIX dinâmico.
+- Confirmação automática.
+- Conciliação financeira.
+- Idempotência.
+- Renovação e reativação automáticas.
+- Governança administrativa.
+- Auditoria comercial.
+- Regras de autorização offline.
+
+Decisões comerciais homologadas em 07/12/2026.
+
+VETTRO — Dirija. Controle. Evolua.

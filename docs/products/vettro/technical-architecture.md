@@ -2,7 +2,7 @@
 
 ## Status
 
-Versão: 1.0
+Versão: 1.1
 Data: 06/12/2026
 Status: Arquitetura inicial
 
@@ -676,11 +676,22 @@ durante o desenvolvimento.
 O produto deverá nascer preparado
 para futura oferta por assinatura.
 
-A implementação de cobrança recorrente
-não integra a primeira entrega operacional.
+A integração financeira automatizada constitui
+requisito obrigatório para o lançamento comercial.
 
-A arquitetura de Billing e Licensing existente
-deverá ser considerada durante a evolução comercial.
+A primeira modalidade de pagamento será PIX dinâmico,
+utilizando o Mercado Pago como provedor financeiro.
+
+A geração de cobranças, confirmação de pagamentos,
+renovação, suspensão e reativação das licenças
+deverão ocorrer automaticamente.
+
+O PIX Automático recorrente permanece como
+possibilidade de evolução futura.
+
+Os componentes institucionais de Billing e Licensing
+deverão ser auditados e reutilizados sempre que
+tecnicamente adequados.
 
 A homologação inicial será realizada
 pelo responsável pelo produto.
@@ -721,5 +732,283 @@ testada e homologada.
 
 A simplicidade deverá prevalecer
 sobre a complexidade tecnológica desnecessária.
+
+VETTRO — Dirija. Controle. Evolua.
+
+
+## 24. Governança comercial e financeira
+
+### 24.1. Responsabilidades institucionais
+
+A Deja Platform deverá centralizar:
+
+- Identidades.
+- Autenticação.
+- Autorização.
+- Organizações.
+- Tenants.
+- Ambientes.
+- Catálogo de produtos.
+- Permissões.
+- Licenciamento.
+- Assinaturas.
+- Cobranças.
+- Pagamentos.
+- Conciliação financeira.
+- Configurações comerciais.
+- Monitoramento.
+- Auditoria.
+
+O VETTRO deverá consumir esses recursos por meio
+dos contratos institucionais autorizados.
+
+### 24.2. Autocadastro e provisionamento
+
+O usuário deverá criar sua conta diretamente
+no VETTRO.
+
+Após confirmação segura da identidade e autorização
+do cadastro, a Deja Platform deverá realizar
+o provisionamento automatizado do contexto individual.
+
+O provisionamento deverá contemplar:
+
+- Criação ou vinculação da identidade institucional.
+- Criação ou identificação do tenant.
+- Configuração do ambiente.
+- Concessão das permissões iniciais.
+- Vinculação ao produto VETTRO.
+- Criação da licença.
+- Ativação do período experimental.
+- Registro de auditoria.
+
+As operações deverão ser idempotentes.
+
+Não criar identidades, tenants ou licenças
+duplicadas em decorrência de novas tentativas.
+
+### 24.3. Separação de responsabilidades
+
+O sistema deverá distinguir:
+
+- Identidade institucional.
+- Autenticação.
+- Autorização.
+- Propriedade dos dados.
+- Licença comercial.
+- Assinatura.
+- Cobrança.
+- Pagamento.
+
+O vencimento comercial do VETTRO não deverá
+desabilitar globalmente a identidade institucional.
+
+Cada produto deverá possuir controle independente
+de autorização e licenciamento.
+
+### 24.4. Parâmetros comerciais
+
+Configuração inicial homologada:
+
+- Mensalidade: R$ 14,90.
+- Período experimental: 30 dias.
+- Período de tolerância: 5 dias.
+- Provedor financeiro: Mercado Pago.
+- Modalidade inicial: PIX dinâmico.
+- Geração de cobrança: automática.
+- Confirmação financeira: automática.
+- Renovação: automática.
+- Suspensão: automática.
+- Reativação: automática.
+
+Os parâmetros deverão ser administrados
+pela Deja Platform.
+
+Não fixar parâmetros comerciais no frontend.
+
+### 24.5. Arquitetura da integração financeira
+
+VETTRO PWA
+    |
+Deja Platform API
+    |
+Billing and Licensing
+    |
+Payment Provider Interface
+    |
+Mercado Pago Provider
+    |
+Mercado Pago API
+
+A integração com o provedor financeiro deverá
+ocorrer exclusivamente no backend institucional.
+
+O frontend não deverá possuir credenciais
+de acesso ao Mercado Pago.
+
+A implementação deverá permitir reutilização
+por outros produtos comerciais da Deja Platform.
+
+### 24.6. Processamento financeiro
+
+A integração deverá contemplar:
+
+- Geração automática de cobranças.
+- Identificação individual dos pagamentos.
+- PIX Copia e Cola.
+- Recebimento de webhooks.
+- Validação de autenticidade das notificações.
+- Consulta oficial dos pagamentos.
+- Processamento idempotente.
+- Conciliação periódica.
+- Tratamento de falhas temporárias.
+- Renovação das licenças.
+- Reativação das licenças.
+- Auditoria financeira.
+- Confirmação administrativa de contingência.
+
+O recebimento de um webhook não deverá constituir,
+isoladamente, confirmação definitiva de pagamento.
+
+A liberação da licença dependerá da validação
+financeira realizada pelo backend.
+
+### 24.7. Agendamento e processamento periódico
+
+Os componentes institucionais deverão possuir
+mecanismos confiáveis para:
+
+- Identificar períodos experimentais encerrados.
+- Identificar assinaturas vencidas.
+- Gerar cobranças.
+- Identificar períodos de tolerância encerrados.
+- Suspender licenças vencidas.
+- Conciliar pagamentos pendentes.
+- Reprocessar falhas temporárias.
+
+A estratégia de execução periódica deverá ser
+definida após auditoria da infraestrutura existente.
+
+Não criar serviços adicionais sem necessidade
+tecnicamente comprovada.
+
+As operações deverão permanecer consistentes
+em situações de concorrência e reinicialização.
+
+### 24.8. Autorização comercial
+
+O backend deverá determinar a situação
+comercial da licença.
+
+O frontend deverá consumir essa situação
+para apresentar:
+
+- Período experimental.
+- Período de tolerância.
+- Contagem regressiva.
+- Valor devido.
+- Prazo de regularização.
+- Código PIX.
+- Situação do pagamento.
+- Situação da assinatura.
+
+A manipulação do frontend não deverá permitir
+a execução de operações não autorizadas.
+
+A suspensão comercial deverá preservar
+o acesso restrito aos próprios dados
+e aos mecanismos de regularização.
+
+### 24.9. Governança administrativa
+
+A interface administrativa da Deja Platform
+deverá disponibilizar recursos para:
+
+- Gerenciamento de assinantes.
+- Gerenciamento de licenças.
+- Gerenciamento de assinaturas.
+- Gerenciamento de cobranças.
+- Gerenciamento de pagamentos.
+- Configuração comercial.
+- Monitoramento de acessos.
+- Indicadores financeiros.
+- Conciliação.
+- Auditoria.
+- Tratamento de contingências.
+
+A implementação deverá respeitar o princípio
+do menor privilégio.
+
+Administradores comerciais não deverão possuir
+acesso indiscriminado aos dados financeiros
+pessoais dos motoristas.
+
+### 24.10. Segurança financeira
+
+- Utilizar HTTPS.
+- Proteger credenciais do provedor.
+- Separar ambientes de teste e produção.
+- Validar notificações financeiras.
+- Validar valores e referências de pagamento.
+- Prevenir processamento duplicado.
+- Proteger endpoints administrativos.
+- Preservar a integridade das licenças.
+- Registrar operações relevantes.
+- Não versionar credenciais.
+- Não expor tokens financeiros no frontend.
+
+### 24.11. Operação offline
+
+O licenciamento deverá considerar
+a operação offline do VETTRO.
+
+A expiração da sessão ou da licença
+não deverá provocar perda de informações.
+
+A autorização offline deverá possuir
+validade limitada e revalidação pelo servidor.
+
+A revogação imediata em dispositivos desconectados
+não poderá ser garantida.
+
+A política definitiva deverá estabelecer limites
+de utilização offline compatíveis com a segurança
+e a continuidade operacional.
+
+### 24.12. Documentos normativos complementares
+
+As especificações detalhadas encontram-se em:
+
+- access-and-commercial-governance.md
+- payment-integration.md
+
+Esses documentos deverão ser considerados
+referências obrigatórias durante a implementação.
+
+A integração financeira automatizada deverá
+estar homologada antes do lançamento comercial.
+
+## 25. Histórico de revisão
+
+### Versão 1.1
+
+Data: 07/12/2026.
+
+Alterações:
+
+- Incorporação da governança comercial.
+- Autocadastro institucional.
+- Provisionamento automatizado.
+- Licenciamento independente por produto.
+- Mercado Pago como provedor financeiro inicial.
+- Automação das cobranças PIX.
+- Confirmação automática de pagamentos.
+- Conciliação financeira.
+- Renovação, suspensão e reativação automatizadas.
+- Governança administrativa centralizada.
+- Segurança financeira.
+- Preservação da operação offline.
+
+Decisões homologadas pelo responsável pelo produto.
 
 VETTRO — Dirija. Controle. Evolua.

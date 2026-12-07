@@ -2,7 +2,7 @@
 
 ## Status
 
-Versão: 1.0
+Versão: 1.1
 Data: 06/12/2026
 Status: Especificação inicial
 
@@ -351,3 +351,378 @@ Nenhuma despesa deverá ser contabilizada duas vezes.
 O objetivo do produto é permitir que o motorista
 trabalhe com maior eficiência, preserve seu patrimônio
 e compreenda a rentabilidade real de sua atividade.
+
+
+## 11. Autenticação e gerenciamento de conta
+
+### RF-AUT-001 — Autocadastro
+
+- Permitir criar conta diretamente pelo VETTRO.
+- Solicitar nome, e-mail e senha.
+- Solicitar confirmação de senha.
+- Apresentar os termos de utilização.
+- Apresentar a política de privacidade.
+- Realizar confirmação do endereço de e-mail.
+- Impedir duplicação de identidades institucionais.
+- Permitir vinculação segura de usuários existentes.
+- Utilizar a autenticação central da Deja Platform.
+
+### RF-AUT-002 — Ativação de conta
+
+- Validar a confirmação do endereço de e-mail.
+- Realizar provisionamento institucional.
+- Criar ou identificar o tenant individual.
+- Conceder permissões iniciais.
+- Vincular o usuário ao VETTRO.
+- Criar a licença de utilização.
+- Ativar o período experimental.
+- Registrar as operações para auditoria.
+
+### RF-AUT-003 — Login
+
+- Permitir autenticação por e-mail e senha.
+- Permitir exibir ou ocultar a senha.
+- Validar as credenciais pelo backend.
+- Apresentar mensagens de erro.
+- Consultar a situação da licença.
+- Direcionar o usuário conforme sua autorização.
+- Apresentar avisos comerciais quando aplicável.
+
+Mensagem homologada para credenciais inválidas:
+
+Credenciais inválidas. Você pode criar uma conta
+ou clicar em "Esqueceu sua senha?".
+
+### RF-AUT-004 — Recuperação de senha
+
+- Permitir solicitar recuperação de senha.
+- Utilizar mecanismos institucionais seguros.
+- Enviar instruções de recuperação.
+- Validar a identidade do solicitante.
+- Permitir definição de nova senha.
+- Informar a conclusão da operação.
+- Não revelar a existência de contas.
+- Não enviar senhas por e-mail.
+
+### RF-AUT-005 — Gerenciamento da conta
+
+- Consultar informações cadastrais.
+- Alterar informações permitidas.
+- Alterar senha.
+- Consultar situação da assinatura.
+- Consultar vencimentos.
+- Exportar os próprios dados.
+- Encerrar a sessão.
+
+## 12. Assinaturas e licenciamento
+
+### RF-LIC-001 — Período experimental
+
+- Disponibilizar inicialmente 30 dias gratuitos.
+- Iniciar a contagem na ativação da licença.
+- Permitir acesso integral durante o período.
+- Consultar a situação do período experimental.
+- Controlar o prazo pelo backend.
+- Permitir prorrogação administrativa.
+
+### RF-LIC-002 — Período de tolerância
+
+- Disponibilizar inicialmente cinco dias adicionais.
+- Aplicar após o encerramento do período experimental.
+- Aplicar aos vencimentos mensais.
+- Manter acesso operacional durante a tolerância.
+- Apresentar avisos comerciais.
+- Informar os dias restantes.
+- Disponibilizar pagamento via PIX.
+
+### RF-LIC-003 — Aviso de regularização
+
+Apresentar após o login ou reabertura do PWA:
+
+- Logotipo oficial.
+- Mensagem de encerramento do período gratuito.
+- Mensagem de vencimento mensal, quando aplicável.
+- Valor devido.
+- Data e hora limite de regularização.
+- Contagem regressiva.
+- Barra indicadora do prazo restante.
+- Código PIX Copia e Cola.
+- Botão Copiar código PIX.
+- Botão Continuar utilizando mesmo assim.
+
+O valor inicial da assinatura será R$ 14,90.
+
+Os valores e prazos deverão ser obtidos
+a partir da configuração institucional.
+
+### RF-LIC-004 — Contagem regressiva
+
+Apresentar a evolução do prazo:
+
+- 5 dias restantes.
+- 4 dias restantes.
+- 3 dias restantes.
+- 2 dias restantes.
+- 1 dia restante.
+- Prazo encerrado.
+
+Utilizar a barra indicadora e as cores
+de advertência homologadas.
+
+A contagem deverá utilizar informações
+validadas pelo servidor.
+
+### RF-LIC-005 — Suspensão comercial
+
+Após o encerramento da tolerância,
+sem pagamento confirmado:
+
+- Suspender automaticamente a licença.
+- Bloquear novas operações profissionais.
+- Remover a opção de continuar utilizando.
+- Apresentar a situação da assinatura.
+- Disponibilizar pagamento.
+- Permitir consultar os próprios registros.
+- Permitir exportar os próprios dados.
+- Preservar jornadas em andamento.
+- Preservar informações pendentes de sincronização.
+
+Não desabilitar globalmente a identidade
+institucional do usuário.
+
+### RF-LIC-006 — Renovação e reativação
+
+- Renovar automaticamente após confirmação financeira.
+- Atualizar a data do próximo vencimento.
+- Reativar licenças suspensas por inadimplência.
+- Remover avisos comerciais regularizados.
+- Preservar os dados existentes.
+- Respeitar bloqueios administrativos independentes.
+
+## 13. Pagamentos
+
+### RF-PAG-001 — Integração financeira
+
+Utilizar o Mercado Pago como provedor inicial,
+por intermédio da Deja Platform.
+
+A modalidade inicial será PIX dinâmico.
+
+O VETTRO não deverá acessar diretamente
+os serviços financeiros autenticados do provedor.
+
+### RF-PAG-002 — Geração de cobrança
+
+- Gerar cobranças automaticamente.
+- Identificar individualmente cada cobrança.
+- Vincular a cobrança ao assinante.
+- Vincular a cobrança ao período de referência.
+- Disponibilizar código PIX Copia e Cola.
+- Reutilizar cobranças válidas.
+- Evitar cobranças duplicadas.
+- Tratar cobranças expiradas.
+
+### RF-PAG-003 — Pagamento
+
+- Apresentar o valor devido.
+- Apresentar o código PIX.
+- Permitir copiar o código.
+- Confirmar a cópia bem-sucedida.
+- Disponibilizar alternativa de cópia manual.
+- Apresentar a situação do pagamento.
+- Permitir solicitar nova verificação.
+
+### RF-PAG-004 — Confirmação automática
+
+- Receber notificações do provedor.
+- Validar a autenticidade das notificações.
+- Consultar a situação oficial do pagamento.
+- Validar valores e identificadores.
+- Confirmar pagamentos automaticamente.
+- Prevenir processamento duplicado.
+- Atualizar a assinatura.
+- Renovar ou reativar a licença.
+- Registrar operações para auditoria.
+
+### RF-PAG-005 — Conciliação financeira
+
+- Consultar periodicamente cobranças pendentes.
+- Recuperar notificações não recebidas.
+- Identificar divergências financeiras.
+- Atualizar pagamentos confirmados.
+- Tratar falhas temporárias.
+- Permitir reprocessamento autorizado.
+
+### RF-PAG-006 — Contingência administrativa
+
+- Permitir consultar falhas financeiras.
+- Permitir solicitar nova conciliação.
+- Permitir confirmar pagamentos verificados.
+- Exigir autorização administrativa.
+- Registrar justificativas.
+- Preservar o histórico das operações.
+
+A confirmação administrativa manual deverá
+ser utilizada como contingência, não como
+fluxo principal de confirmação financeira.
+
+## 14. Governança administrativa
+
+### RF-GOV-001 — Gerenciamento de assinantes
+
+Disponibilizar na Deja Platform:
+
+- Consulta de assinantes.
+- Consulta de informações cadastrais necessárias.
+- Data de cadastro.
+- Data de ativação.
+- Último acesso.
+- Situação da licença.
+- Situação da assinatura.
+- Ativação administrativa.
+- Suspensão administrativa.
+- Bloqueio e desbloqueio.
+- Revogação de sessões.
+- Concessão de cortesias.
+- Prorrogação de períodos experimentais.
+- Histórico administrativo.
+
+### RF-GOV-002 — Configuração comercial
+
+Permitir configurar:
+
+- Valor da mensalidade.
+- Duração do período experimental.
+- Duração do período de tolerância.
+- Disponibilidade do autocadastro.
+- Necessidade de aprovação administrativa.
+- Parâmetros financeiros.
+- Políticas de cortesia.
+- Prorrogações autorizadas.
+
+Os parâmetros comerciais não deverão
+permanecer fixos no código do frontend.
+
+### RF-GOV-003 — Gerenciamento financeiro
+
+- Consultar cobranças.
+- Consultar pagamentos.
+- Consultar assinaturas.
+- Consultar vencimentos.
+- Consultar pagamentos pendentes.
+- Consultar tarifas financeiras.
+- Consultar receita bruta.
+- Consultar receita líquida.
+- Consultar devoluções.
+- Consultar falhas de integração.
+- Consultar histórico de conciliação.
+- Executar operações de contingência autorizadas.
+
+### RF-GOV-004 — Dashboard administrativo
+
+Indicadores iniciais:
+
+- Total de usuários cadastrados.
+- Usuários aguardando ativação.
+- Usuários em período experimental.
+- Usuários em período de tolerância.
+- Assinantes ativos.
+- Assinaturas suspensas.
+- Usuários bloqueados.
+- Assinaturas canceladas.
+- Licenças de cortesia.
+- Novos cadastros por período.
+- Pagamentos confirmados.
+- Pagamentos pendentes.
+- Receita bruta realizada.
+- Tarifas financeiras.
+- Receita líquida.
+- Receita recorrente estimada.
+- Taxa de conversão do período experimental.
+
+Diferenciar receitas efetivamente recebidas
+de projeções comerciais.
+
+### RF-GOV-005 — Auditoria administrativa
+
+- Registrar alterações de permissões.
+- Registrar alterações de licenças.
+- Registrar alterações comerciais.
+- Registrar confirmações financeiras.
+- Registrar intervenções administrativas.
+- Identificar responsáveis pelas operações.
+- Consultar histórico autorizado.
+
+### RF-GOV-006 — Privacidade administrativa
+
+- Aplicar o princípio do menor privilégio.
+- Proteger informações cadastrais.
+- Impedir acesso às senhas dos usuários.
+- Impedir acesso administrativo indiscriminado
+  aos dados financeiros pessoais dos motoristas.
+- Restringir operações financeiras sensíveis.
+
+## 15. Requisitos de lançamento comercial
+
+A disponibilização comercial do VETTRO dependerá de:
+
+- Autocadastro homologado.
+- Autenticação homologada.
+- Isolamento entre assinantes homologado.
+- Licenciamento homologado.
+- Governança administrativa homologada.
+- Integração Mercado Pago homologada.
+- Geração automática de cobranças.
+- Confirmação automática de pagamentos.
+- Conciliação financeira.
+- Renovação automática.
+- Suspensão automática.
+- Reativação automática.
+- Proteção dos dados.
+- Testes de segurança.
+- Testes de regressão.
+- Homologação financeira.
+- Aprovação expressa para publicação.
+
+O fluxo comercial normal não deverá depender
+de intervenção administrativa manual.
+
+O PIX Automático recorrente permanece como
+possibilidade de evolução futura.
+
+## 16. Documentos normativos complementares
+
+- access-and-commercial-governance.md
+- payment-integration.md
+- technical-architecture.md
+- business-rules.md
+- development-roadmap.md
+
+## 17. Histórico de revisão
+
+### Versão 1.1
+
+Data: 07/12/2026.
+
+Alterações:
+
+- Requisitos de autocadastro.
+- Ativação automatizada.
+- Recuperação de senha.
+- Gerenciamento de conta.
+- Licenciamento comercial.
+- Período experimental de 30 dias.
+- Período de tolerância de cinco dias.
+- Mensalidade inicial de R$ 14,90.
+- Contagem regressiva.
+- Integração com Mercado Pago.
+- Pagamentos PIX dinâmicos.
+- Confirmação financeira automática.
+- Conciliação financeira.
+- Renovação e reativação automáticas.
+- Governança administrativa.
+- Requisitos de lançamento comercial.
+
+Decisões comerciais homologadas em 07/12/2026.
+
+VETTRO — Dirija. Controle. Evolua.

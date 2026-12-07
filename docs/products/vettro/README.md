@@ -93,3 +93,58 @@ de suas regras de negócio.
 Em desenvolvimento inicial.
 
 Data de início: 06/12/2026.
+
+
+## Modelo comercial homologado
+
+Decisões aprovadas em 07/12/2026:
+
+- Modelo comercial: SaaS por assinatura mensal.
+- Mensalidade inicial: R$ 14,90.
+- Período experimental: 30 dias.
+- Período de tolerância: 5 dias.
+- Contagem regressiva para regularização.
+- Autocadastro diretamente pelo VETTRO.
+- Confirmação de e-mail.
+- Ativação automatizada.
+- Isolamento individual dos assinantes.
+- Governança centralizada na Deja Platform.
+- Provedor financeiro inicial: Mercado Pago.
+- Modalidade inicial: PIX dinâmico.
+- PIX Copia e Cola.
+- Geração automática de cobranças.
+- Confirmação automática de pagamentos.
+- Conciliação financeira automática.
+- Renovação automática das licenças.
+- Suspensão automática por inadimplência.
+- Reativação automática após confirmação financeira.
+- Confirmação manual como contingência.
+- Preservação dos dados dos motoristas.
+
+Os parâmetros comerciais deverão ser configuráveis
+pela administração da Deja Platform.
+
+A automação financeira constitui requisito
+obrigatório para o lançamento comercial.
+
+O PIX Automático recorrente permanece como
+possibilidade de evolução futura.
+
+## Documentação oficial
+
+- [Requisitos funcionais](functional-requirements.md)
+- [Regras de negócio](business-rules.md)
+- [Arquitetura técnica](technical-architecture.md)
+- [Roteiro de desenvolvimento](development-roadmap.md)
+- [Governança de acesso e comercialização](access-and-commercial-governance.md)
+- [Integração financeira e pagamentos](payment-integration.md)
+
+## Documentação prevista
+
+- Modelo de dados: database-model.md.
+- Segurança e privacidade: security-and-privacy.md.
+
+Esses documentos deverão ser elaborados durante
+as respectivas fases de desenvolvimento.
+
+VETTRO — Dirija. Controle. Evolua.
