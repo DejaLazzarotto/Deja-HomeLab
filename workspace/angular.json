@@ -30,9 +30,7 @@
                 "input": "public"
               }
             ],
-            "styles": [
-              "src/styles.scss"
-            ]
+            "styles": ["src/styles.scss"]
           },
           "configurations": {
             "production": {
@@ -102,9 +100,7 @@
                 "input": "projects/deja-fotos-pwa/public"
               }
             ],
-            "styles": [
-              "projects/deja-fotos-pwa/src/styles.scss"
-            ]
+            "styles": ["projects/deja-fotos-pwa/src/styles.scss"]
           },
           "configurations": {
             "production": {
@@ -142,6 +138,74 @@
             },
             "development": {
               "buildTarget": "deja-fotos-pwa:build:development"
+            }
+          },
+          "defaultConfiguration": "development"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test"
+        }
+      }
+    },
+    "vettro": {
+      "projectType": "application",
+      "schematics": {
+        "@schematics/angular:component": {
+          "style": "scss"
+        }
+      },
+      "root": "projects/vettro",
+      "sourceRoot": "projects/vettro/src",
+      "prefix": "app",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "projects/vettro/src/main.ts",
+            "tsConfig": "projects/vettro/tsconfig.app.json",
+            "inlineStyleLanguage": "scss",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "projects/vettro/public"
+              }
+            ],
+            "styles": ["projects/vettro/src/styles.scss"]
+          },
+          "configurations": {
+            "production": {
+              "baseHref": "/vettro/",
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "10kB",
+                  "maximumError": "16kB"
+                }
+              ],
+              "outputHashing": "all",
+              "serviceWorker": "projects/vettro/ngsw-config.json"
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "configurations": {
+            "production": {
+              "buildTarget": "vettro:build:production"
+            },
+            "development": {
+              "buildTarget": "vettro:build:development"
             }
           },
           "defaultConfiguration": "development"

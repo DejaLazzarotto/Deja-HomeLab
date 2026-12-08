@@ -1,0 +1,47 @@
+{
+  "$schema": "../../node_modules/@angular/service-worker/config/schema.json",
+  "index": "/index.html",
+  "assetGroups": [
+    {
+      "name": "vettro-app",
+      "installMode": "prefetch",
+      "updateMode": "prefetch",
+      "resources": {
+        "files": [
+          "/index.html",
+          "/manifest.webmanifest",
+          "/*.css",
+          "/*.js",
+          "/media/**"
+        ]
+      }
+    },
+    {
+      "name": "vettro-brand",
+      "installMode": "prefetch",
+      "updateMode": "prefetch",
+      "resources": {
+        "files": [
+          "/assets/brand/vettro-logo-640.png",
+          "/assets/brand/vettro-logo.svg",
+          "/assets/brand/welcome-background.webp",
+          "/assets/brand/favicon.ico",
+          "/assets/brand/icon-192.png",
+          "/assets/brand/icon-512.png",
+          "/assets/brand/icon-maskable-512.png",
+          "/assets/brand/apple-touch-icon.png"
+        ]
+      }
+    },
+    {
+      "name": "vettro-assets",
+      "installMode": "lazy",
+      "updateMode": "prefetch",
+      "resources": {
+        "files": [
+          "/assets/**"
+        ]
+      }
+    }
+  ]
+}

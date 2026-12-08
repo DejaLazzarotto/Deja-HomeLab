@@ -32,6 +32,12 @@
     },
     {
       "path": "./projects/deja-fotos-pwa/tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/vettro/tsconfig.app.json"
+    },
+    {
+      "path": "./projects/vettro/tsconfig.spec.json"
     }
   ]
 }

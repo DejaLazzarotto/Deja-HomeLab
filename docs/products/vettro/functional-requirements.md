@@ -2,13 +2,14 @@
 
 ## Status
 
-Versão: 1.1
-Data: 06/12/2026
+Versão: 1.2
+Data: 08/12/2026
 Status: Especificação inicial
 
 ## 1. Dashboard
 
 - Apresentar o veículo selecionado.
+- Apresentar a fotografia do veículo quando disponível, conforme RF-VEI-004.
 - Apresentar o último hodômetro registrado.
 - Apresentar a meta financeira diária.
 - Apresentar o resultado das últimas jornadas.
@@ -111,6 +112,26 @@ Permitir o registro simplificado de:
 - Identificar o veículo principal.
 - Permitir inativar veículos.
 - Preservar o histórico dos veículos inativados.
+
+### RF-VEI-004 — Fotografia do veículo
+
+- Permitir o cadastro opcional de uma fotografia principal do veículo.
+- Permitir captura pela câmera ou seleção pela galeria.
+- Validar o formato e o tamanho da imagem.
+- Otimizar a imagem antes do armazenamento.
+- Armazenar a fotografia de maneira segura.
+- Vincular a fotografia ao respectivo veículo.
+- Apresentar a miniatura no Dashboard.
+- Permitir substituir ou excluir a fotografia.
+- Utilizar o ícone padrão quando não houver fotografia.
+- Garantir o isolamento das imagens entre assinantes.
+- Disponibilizar a miniatura offline após sincronização.
+
+A implementação ocorrerá durante o desenvolvimento
+do módulo completo de Veículos.
+
+Não utilizar imagens externas como dependência
+obrigatória para a identificação do veículo.
 
 ## 4. Abastecimentos
 
@@ -724,5 +745,25 @@ Alterações:
 - Requisitos de lançamento comercial.
 
 Decisões comerciais homologadas em 07/12/2026.
+
+
+### Versão 1.2
+
+Data: 08/12/2026.
+
+Alterações:
+
+- Inclusão do requisito RF-VEI-004.
+- Cadastro opcional da fotografia principal do veículo.
+- Captura pela câmera ou seleção pela galeria.
+- Otimização e armazenamento seguro das imagens.
+- Exibição da fotografia no Dashboard.
+- Utilização do ícone padrão como alternativa.
+- Isolamento das imagens entre assinantes.
+- Disponibilidade offline da miniatura.
+
+Requisitos homologados em 08/12/2026.
+
+Implementação prevista para o módulo completo de Veículos.
 
 VETTRO — Dirija. Controle. Evolua.

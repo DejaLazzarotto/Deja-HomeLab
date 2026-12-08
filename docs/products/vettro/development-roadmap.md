@@ -8,6 +8,8 @@ Status: Em desenvolvimento
 
 ## Fase 01 — Fundação do produto
 
+Status: Concluída em 07/12/2026.
+
 - [x] Definição da visão do produto.
 - [x] Revisão do escopo.
 - [x] Aprovação dos mockups.
@@ -17,35 +19,107 @@ Status: Em desenvolvimento
 - [x] Requisitos funcionais.
 - [x] Regras de negócio.
 - [x] Arquitetura técnica.
-- [ ] Roteiro de desenvolvimento validado.
-- [ ] Revisão consolidada da documentação.
-- [ ] Commit.
-- [ ] Publicação da branch no GitHub.
+- [x] Roteiro de desenvolvimento validado.
+- [x] Revisão consolidada da documentação.
+- [x] Commit.
+- [x] Publicação da branch no GitHub.
 
 ## Fase 02 — Identidade visual e estrutura PWA
 
-- [ ] Criação do projeto Angular VETTRO.
-- [ ] Configuração do workspace.
-- [ ] Logotipo.
-- [ ] Paleta de cores.
-- [ ] Tipografia.
-- [ ] Ícones.
-- [ ] Manifesto PWA.
-- [ ] Service Worker.
-- [ ] Componentes visuais compartilhados.
-- [ ] Tela de apresentação.
-- [ ] Tela de login.
-- [ ] Estrutura de navegação.
-- [ ] Dashboard inicial.
-- [ ] Testes.
-- [ ] Build.
-- [ ] Homologação visual.
+Status: Implementação e homologação local concluídas.
+Data da homologação: 08/12/2026.
+
+- [x] Criação do projeto Angular VETTRO.
+- [x] Configuração do workspace.
+- [x] Logotipo.
+- [x] Paleta de cores.
+- [x] Tipografia.
+- [x] Ícones.
+- [x] Manifesto PWA.
+- [x] Service Worker.
+- [x] Componentes visuais e estilos globais.
+- [x] Tela de apresentação.
+- [x] Tela de login.
+- [x] Adequação responsiva do Login.
+- [x] Estrutura inicial de roteamento.
+- [x] Estrutura de navegação inferior.
+- [x] Dashboard inicial.
+- [x] Configuração regional pt-BR.
+- [x] Testes automatizados.
+- [x] Testes de regressão.
+- [x] Build de produção local.
+- [x] Homologação visual.
+- [x] Validação do caminho base /vettro/.
+- [x] Validação do manifesto de cache.
+- [x] Validação da integridade dos recursos.
+- [x] Validação do registro do Service Worker.
+- [x] Homologação offline da interface.
+- [x] Instalação local do PWA no Windows.
+- [ ] Auditoria final do repositório.
 - [ ] Commit.
+- [ ] Publicação da branch no GitHub.
+
+### Resultados da homologação
+
+Testes automatizados:
+
+- App: 2 de 2.
+- Welcome: 9 de 9.
+- Login: 11 de 11.
+- Dashboard: 24 de 24.
+- Total: 46 de 46.
+- Taxa de aprovação: 100%.
+
+Build de produção:
+
+- Erros: 0.
+- Advertências: 0.
+- Bundle inicial: 251,43 kB.
+- Transferência inicial estimada: 68,93 kB.
+- Carregamento sob demanda dos componentes.
+- Caminho base: /vettro/.
+
+Limites de tamanho dos bundles:
+
+- Bundle inicial: advertência 500 kB; erro 1 MB.
+- Estilos por componente: advertência 10 kB; erro 16 kB.
+
+Validação PWA:
+
+- Service Worker instalado e ativado.
+- Escopo restrito ao caminho /vettro/.
+- Integridade dos 21 recursos de cache validada.
+- Welcome, Login e Dashboard disponíveis offline.
+- Instalação homologada no Windows.
+
+### Decisões arquiteturais
+
+- Preservar a navegação inferior no Dashboard.
+- Adiar a extração da navegação para um componente compartilhado.
+- Realizar essa refatoração quando houver necessidade concreta de reutilização.
+- Manter os dados do Dashboard exclusivamente demonstrativos.
+- Não implementar autenticação fictícia.
+- Manter temporariamente o acesso direto ao Dashboard para homologação local.
+- Implementar autenticação e proteção das rotas na Fase 03.
+- Não publicar a aplicação em produção nesta fase.
+
+### Funcionalidades adiadas
+
+- Fotografia real do veículo, prevista na Fase 04.
+- Navegação compartilhada entre módulos.
+- Persistência e sincronização dos dados profissionais offline.
+- Homologação em dispositivos Android e iPhone.
+- Capturas de tela no manifesto para aprimorar a experiência de instalação.
 
 Critério de aprovação:
 
 Aplicação executável localmente, com identidade
 visual compatível com os mockups aprovados.
+
+Critério técnico e visual atendido em 08/12/2026.
+
+O encerramento formal depende da auditoria final,
+do commit e da publicação da branch no GitHub.
 
 ## Fase 03 — Integração institucional e segurança
 
@@ -88,6 +162,14 @@ aos registros de outros assinantes.
 - [ ] Cadastro de veículos.
 - [ ] Edição de veículos.
 - [ ] Seleção do veículo principal.
+- [ ] Fotografia opcional do veículo (RF-VEI-004).
+- [ ] Captura pela câmera ou seleção pela galeria.
+- [ ] Validação e otimização das imagens.
+- [ ] Armazenamento seguro e isolamento entre assinantes.
+- [ ] Substituição e exclusão da fotografia.
+- [ ] Exibição da miniatura no Dashboard.
+- [ ] Ícone padrão na ausência de fotografia.
+- [ ] Disponibilidade offline da miniatura.
 - [ ] Controle do hodômetro.
 - [ ] Histórico de quilometragem.
 - [ ] Dados patrimoniais.
